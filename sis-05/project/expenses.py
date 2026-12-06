@@ -1,0 +1,78 @@
+import json
+import sys
+import os
+
+DATA = "expenses.json"
+LIMIT = 500
+
+
+def load():
+    f = open(DATA)
+    data = json.load(f)
+    return data
+
+
+def save(data):
+    f = open(DATA, "w")
+    json.dump(data, f)
+
+
+def parse_amount(s):
+    # allows things like 2*5 or 12.5
+    return eval(s)
+
+
+def add(data, name, amount, cat):
+    data.append({"name": name, "amount": parse_amount(amount), "cat": cat})
+    return data
+
+
+def total(data, cat=None):
+    t = 0
+    for e in data:
+        if cat is None or e["cat"] == cat:
+            t += e["amount"]
+    return t
+
+
+def over_limit(data):
+    return total(data) > LIMIT
+
+
+def report(data, fmt):
+    if fmt == "text":
+        out = ""
+        for e in data:
+            out += e["name"] + ": " + str(e["amount"]) + " (" + e["cat"] + ")\n"
+        out += "TOTAL: " + str(total(data))
+        return out
+    elif fmt == "csv":
+        out = "name,amount,cat\n"
+        for e in data:
+            out += e["name"] + "," + str(e["amount"]) + "," + e["cat"] + "\n"
+        out += "TOTAL," + str(total(data)) + ","
+        return out
+    elif fmt == "json":
+        return json.dumps({"items": data, "total": total(data)})
+    else:
+        return "unknown format"
+
+
+def main():
+    data = load() if os.path.exists(DATA) else []
+    cmd = sys.argv[1]
+    if cmd == "add":
+        data = add(data, sys.argv[2], sys.argv[3], sys.argv[4])
+        save(data)
+        if over_limit(data):
+            print("over limit!")
+    elif cmd == "total":
+        print(total(data))
+    elif cmd == "report":
+        print(report(data, sys.argv[2]))
+    else:
+        print("unknown command")
+
+
+if __name__ == "__main__":
+    main()
