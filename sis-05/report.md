@@ -300,26 +300,27 @@ Two confirmed risks, highest score first, each with the evidence that justifies 
 
 | Row | What | yes / no | Evidence |
 | --- | --- | --- | --- |
-| 1a | Tests, one command | | |
-| 1b | Lint or type check | | |
-| 1c | Build or run from a clean copy | | |
-| 1d | Pinned dependencies | | |
-| 2a | README accurate | | |
-| 2b | Reproducible setup | | |
-| 2c | `AGENTS.md` with safe commands and forbidden actions | | |
-| 3a | CI | | |
-| 3b | Logging an agent can read | | |
-| 3c | Security safeguards | | |
-| 3d | Review gate before merge | | |
+| 1a | Tests, one command | yes | `python -m unittest discover tests -v` runs 5 tests, all ok (§2.3, §4.4) |
+| 1b | Lint or type check | no | `python -m pyflakes expenses.py` -> `No module named pyflakes`; no lint or type config file in `project/` (§2.2) |
+| 1c | Build or run from a clean copy | yes | there is no build step; the program ran from empty temp folders (`python $p add t "1+1" food`, `total`, `report csv`) with only expenses.py needed |
+| 1d | Pinned dependencies | yes | no third-party dependencies, only `json`, `sys`, `os` (expenses.py lines 1-3), so there is nothing to pin |
+| 2a | README accurate | yes | the commands in `project/README.md` were run: `python -m unittest discover tests`, `python expenses.py report text` (`TOTAL: 0`), `add` and `total` add lunch 12.5 food then total printed 12.5 |
+| 2b | Reproducible setup | yes | README and AGENTS.md say: Python only, nothing to install, run from `project/` |
+| 2c | `AGENTS.md` with safe commands and forbidden actions | yes | `project/AGENTS.md`: `## Safe commands` (3 commands that exist) and `## Forbidden actions` (4 actions) |
+| 3a | CI | no | no `.github/workflows` or other CI config in `project/` or in the repo for this project |
+| 3b | Logging an agent can read | no | no logging; errors are bare tracebacks, and an unknown command or format only prints a message and exits with code 0 (R3) |
+| 3c | Security safeguards | no | no secret scanning, no dependency audit, no input validation; `eval` on user input (R1) |
+| 3d | Review gate before merge | yes | `AGENTS.md` last bullet of `## Forbidden actions`: "Human approval is required before anything is merged" |
 
 ### 7.2 The level and the missing evidence
 
-**Level:** (0, 1, 2 or 3 — by the 80% rule)
+**Level:** 0
 
 **Missing evidence for the next level:**
 
 <!-- Name the rows and what would have to exist. -->
--
+- 1b: a linter or type check configured in `project/` (for example a `pyflakes` or `ruff` config plus a command in AGENTS.md that runs it). With that, Level 1 and Level 2 would be reached.
+- For Level 3 after that: 3a (CI that runs the tests on every push), 3b (logging or clear errors with a non-zero exit code, see R3) and 3c (input validation and a secret or dependency check, see R1).
 
 ---
 
