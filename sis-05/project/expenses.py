@@ -39,23 +39,34 @@ def over_limit(data):
     return total(data) > LIMIT
 
 
+def fmt_text(data):
+    out = ""
+    for e in data:
+        out += e["name"] + ": " + str(e["amount"]) + " (" + e["cat"] + ")\n"
+    out += "TOTAL: " + str(total(data))
+    return out
+
+
+def fmt_csv(data):
+    out = "name,amount,cat\n"
+    for e in data:
+        out += e["name"] + "," + str(e["amount"]) + "," + e["cat"] + "\n"
+    out += "TOTAL," + str(total(data)) + ","
+    return out
+
+
+def fmt_json(data):
+    return json.dumps({"items": data, "total": total(data)})
+
+
+FORMATS = {"text": fmt_text, "csv": fmt_csv, "json": fmt_json}
+
+
 def report(data, fmt):
-    if fmt == "text":
-        out = ""
-        for e in data:
-            out += e["name"] + ": " + str(e["amount"]) + " (" + e["cat"] + ")\n"
-        out += "TOTAL: " + str(total(data))
-        return out
-    elif fmt == "csv":
-        out = "name,amount,cat\n"
-        for e in data:
-            out += e["name"] + "," + str(e["amount"]) + "," + e["cat"] + "\n"
-        out += "TOTAL," + str(total(data)) + ","
-        return out
-    elif fmt == "json":
-        return json.dumps({"items": data, "total": total(data)})
-    else:
+    f = FORMATS.get(fmt)
+    if f is None:
         return "unknown format"
+    return f(data)
 
 
 def main():
