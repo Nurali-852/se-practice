@@ -280,7 +280,7 @@ At least five risks, at least two `confirmed`. **Component:** a path in `project
 | R3 | correctness | `main` does not check the arguments and unknown input returns exit code 0 -> a script or agent sees success when it failed or crashes with IndexError | `project/expenses.py` | §5.2 #3: `IndexError` at line 74, `report xml` printed `unknown format` and `$LASTEXITCODE` was 0 | confirmed | 3 | 2 | 6 | check the number of arguments, print usage to stderr and exit with code 2 for bad command or format | me | test `test_R3_...` calls `main` with bad arguments and expects `SystemExit` with code 2 |
 | R4 | correctness | csv is built with string joins -> a comma in the name adds a column -> the report is read wrong | `project/expenses.py` | §5.2 #4: `a,b,1,food` is 4 fields under a 3 column header | confirmed | 2 | 2 | 4 | build the csv with the standard `csv` module | me | test with the name `a,b` and parse the row back with `csv.reader` |
 | R5 | maintainability | missing: tests for parse_amount, add, over_limit and main -> a change in these functions is not noticed -> bugs like R1-R3 stay | missing: tests for parse_amount, add, over_limit, load/save, main | §5.2 #5: 5 tests, none of them calls these functions | confirmed | 2 | 2 | 4 | add tests together with each mitigation (R1, R3) | me | list of tests vs functions after Task 7 |
-| R6 | agent operations | `expenses.json` is not in .gitignore and is created in the current folder -> an agent or I run `add` in `project/` and commit real expense data | `.gitignore` (the file in the repo root) | §5.2 #7: `git check-ignore -v` printed nothing for expenses.json | confirmed | 2 | 2 | 4 | add `expenses.json` to .gitignore | me | `git check-ignore -v sis-05/project/expenses.json` must print the rule |
+| R6 | agent operations | `expenses.json` is not in .gitignore and is created in the current folder -> an agent or I run `add` in `project/` and commit real expense data | missing: a .gitignore rule for expenses.json | §5.2 #7: `git check-ignore -v` printed nothing for expenses.json | confirmed | 2 | 2 | 4 | add `expenses.json` to .gitignore | me | `git check-ignore -v sis-05/project/expenses.json` must print the rule |
 | R7 | correctness | `save()` opens the file for writing before `json.dump` and never closes it -> a crash in between leaves an empty or half written file -> the history is lost | `project/expenses.py` | not reproduced, I only read lines 15-17 (open without `with`, then dump) | plausible | 1 | 3 | 3 | use `with` and write to a temp file, then replace | me | would need a test that fails during writing, not done |
 
 ### 6.2 The top two for action
@@ -328,38 +328,260 @@ Two confirmed risks, highest score first, each with the evidence that justifies 
 
 ### 8.1 The first mitigation
 
-**Risk:** R?
+**Risk:** R1
 
-**What I changed, and what I rejected from the assistant's proposal:**
+**What I changed, and what I rejected from the assistant's proposal:** I replaced `eval(s)` in `parse_amount` (expenses.py) with `float(s)` and a check that the number is finite (`math.isfinite`), so a bad amount raises `ValueError` before anything is saved. This also stops R2 (a non-number saved in expenses.json).
+I rejected `ast.literal_eval`, because it still accepts strings, tuples and lists, so R2 would stay. The old feature of typing `2*5` as an amount is gone on purpose, that is the trade-off.
 
 The test that fails before the fix (or why a test is not feasible):
 
 ```text
-(paste here)
+test_R1_code_string_rejected (test_expenses.TestExpenses) ... FAIL
+test_R1_eval_not_run (test_expenses.TestExpenses) ... FAIL
+test_R2_bad_amount_not_added (test_expenses.TestExpenses) ... FAIL
+test_amount_number_ok (test_expenses.TestExpenses) ... ok
+test_csv_report (test_expenses.TestExpenses) ... ok
+test_json_report (test_expenses.TestExpenses) ... ok
+test_text_report (test_expenses.TestExpenses) ... ok
+test_total_all (test_expenses.TestExpenses) ... ok
+test_total_cat (test_expenses.TestExpenses) ... ok
+
+======================================================================
+FAIL: test_R1_code_string_rejected (test_expenses.TestExpenses)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\nural\Desktop\se-practice\sis-05\project\tests\test_expenses.py", line 39, in test_R1_code_string_rejected
+    with self.assertRaises(ValueError):
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_R1_eval_not_run (test_expenses.TestExpenses)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\nural\Desktop\se-practice\sis-05\project\tests\test_expenses.py", line 35, in test_R1_eval_not_run
+    with self.assertRaises(ValueError):
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_R2_bad_amount_not_added (test_expenses.TestExpenses)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\nural\Desktop\se-practice\sis-05\project\tests\test_expenses.py", line 44, in test_R2_bad_amount_not_added
+    with self.assertRaises(ValueError):
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.001s
+
+FAILED (failures=3)
 ```
 
 The diff (`git diff`):
 
 ```text
-(paste here)
+warning: in the working copy of 'sis-05/project/expenses.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'sis-05/project/tests/test_expenses.py', LF will be replaced by CRLF the next time Git touches it
+diff --git a/sis-05/project/expenses.py b/sis-05/project/expenses.py
+index fb765f9..2b87771 100644
+--- a/sis-05/project/expenses.py
++++ b/sis-05/project/expenses.py
+@@ -1,3 +1,4 @@
++import math
+ import json
+ import sys
+ import os
+@@ -18,8 +19,10 @@ def save(data):
+ 
+ 
+ def parse_amount(s):
+-    # allows things like 2*5 or 12.5
+-    return eval(s)
++    x = float(s)
++    if not math.isfinite(x):
++        raise ValueError("amount must be a finite number")
++    return x
+ 
+ 
+ def add(data, name, amount, cat):
+diff --git a/sis-05/project/tests/test_expenses.py b/sis-05/project/tests/test_expenses.py
+index 94a63c8..673d19c 100644
+--- a/sis-05/project/tests/test_expenses.py
++++ b/sis-05/project/tests/test_expenses.py
+@@ -31,6 +31,23 @@ class TestExpenses(unittest.TestCase):
+         out = json.loads(expenses.report(d, "json"))
+         self.assertEqual(out, {"items": d, "total": 10})
+ 
++    def test_R1_eval_not_run(self):
++        with self.assertRaises(ValueError):
++            expenses.parse_amount("1+1")
++
++    def test_R1_code_string_rejected(self):
++        with self.assertRaises(ValueError):
++            expenses.parse_amount("__import__('os').getcwd()")
++
++    def test_R2_bad_amount_not_added(self):
++        d = []
++        with self.assertRaises(ValueError):
++            expenses.add(d, "bad", "'abc'", "food")
++        self.assertEqual(d, [])
++
++    def test_amount_number_ok(self):
++        self.assertEqual(expenses.parse_amount("12.5"), 12.5)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
 ```
 
 ### 8.2 The second mitigation
 
-**Risk:** R?
+**Risk:** R3
 
-**What I changed, and what I rejected from the assistant's proposal:**
+**What I changed, and what I rejected from the assistant's proposal:** `main` now checks the number of arguments and the report format before it loads any data. A wrong command, missing arguments or an unknown format print a usage line to stderr and exit with code 2. Normal commands work as before.
+Rejected: `argparse` (more code and a new structure for only three commands, I kept a small manual check). Not fixed: a bad amount still ends with a `ValueError` traceback (exit code 1), and negative amounts are still accepted.
 
 The test that fails before the fix (or why a test is not feasible):
 
 ```text
-(paste here)
+test_R3_add_missing_args_exit_2 (test_expenses.TestCLI) ... FAIL
+test_R3_no_args_exit_2 (test_expenses.TestCLI) ... FAIL
+test_R3_unknown_format_exit_2 (test_expenses.TestCLI) ... FAIL
+test_report_text_still_works (test_expenses.TestCLI) ... ok
+test_R1_code_string_rejected (test_expenses.TestExpenses) ... ok
+test_R1_eval_not_run (test_expenses.TestExpenses) ... ok
+test_R2_bad_amount_not_added (test_expenses.TestExpenses) ... ok
+test_amount_number_ok (test_expenses.TestExpenses) ... ok
+test_csv_report (test_expenses.TestExpenses) ... ok
+test_json_report (test_expenses.TestExpenses) ... ok
+test_text_report (test_expenses.TestExpenses) ... ok
+test_total_all (test_expenses.TestExpenses) ... ok
+test_total_cat (test_expenses.TestExpenses) ... ok
+
+======================================================================
+FAIL: test_R3_add_missing_args_exit_2 (test_expenses.TestCLI)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\nural\Desktop\se-practice\sis-05\project\tests\test_expenses.py", line 69, in test_R3_add_missing_args_exit_2
+    self.assertEqual(self.run_cli("add", "x").returncode, 2)
+AssertionError: 1 != 2
+
+======================================================================
+FAIL: test_R3_no_args_exit_2 (test_expenses.TestCLI)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\nural\Desktop\se-practice\sis-05\project\tests\test_expenses.py", line 63, in test_R3_no_args_exit_2
+    self.assertEqual(self.run_cli().returncode, 2)
+AssertionError: 1 != 2
+
+======================================================================
+FAIL: test_R3_unknown_format_exit_2 (test_expenses.TestCLI)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\nural\Desktop\se-practice\sis-05\project\tests\test_expenses.py", line 66, in test_R3_unknown_format_exit_2
+    self.assertEqual(self.run_cli("report", "xml").returncode, 2)
+AssertionError: 0 != 2
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.337s
+
+FAILED (failures=3)
 ```
 
 The diff (`git diff`):
 
 ```text
-(paste here)
+warning: in the working copy of 'sis-05/project/expenses.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'sis-05/project/tests/test_expenses.py', LF will be replaced by CRLF the next time Git touches it
+diff --git a/sis-05/project/expenses.py b/sis-05/project/expenses.py
+index 2b87771..fa2fbf0 100644
+--- a/sis-05/project/expenses.py
++++ b/sis-05/project/expenses.py
+@@ -72,20 +72,37 @@ def report(data, fmt):
+     return f(data)
+ 
+ 
+-def main():
++USAGE = "usage: expenses.py add <name> <amount> <cat> | total | report <text|csv|json>"
++
++
++def fail(msg):
++    print(msg, file=sys.stderr)
++    sys.exit(2)
++
++
++def main(args=None):
++    if args is None:
++        args = sys.argv[1:]
++    cmd = args[0] if args else ""
++    if cmd == "add" and len(args) == 4:
++        pass
++    elif cmd == "total" and len(args) == 1:
++        pass
++    elif cmd == "report" and len(args) == 2:
++        if args[1] not in FORMATS:
++            fail("unknown format: " + args[1])
++    else:
++        fail(USAGE)
+     data = load() if os.path.exists(DATA) else []
+-    cmd = sys.argv[1]
+     if cmd == "add":
+-        data = add(data, sys.argv[2], sys.argv[3], sys.argv[4])
++        data = add(data, args[1], args[2], args[3])
+         save(data)
+         if over_limit(data):
+             print("over limit!")
+     elif cmd == "total":
+         print(total(data))
+-    elif cmd == "report":
+-        print(report(data, sys.argv[2]))
+     else:
+-        print("unknown command")
++        print(report(data, args[1]))
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/sis-05/project/tests/test_expenses.py b/sis-05/project/tests/test_expenses.py
+index 673d19c..60091da 100644
+--- a/sis-05/project/tests/test_expenses.py
++++ b/sis-05/project/tests/test_expenses.py
+@@ -2,6 +2,8 @@ import json
+ import unittest
+ import sys
+ import os
++import subprocess
++import tempfile
+ 
+ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+ import expenses
+@@ -48,6 +50,28 @@ class TestExpenses(unittest.TestCase):
+     def test_amount_number_ok(self):
+         self.assertEqual(expenses.parse_amount("12.5"), 12.5)
+ 
++SCRIPT = os.path.join(os.path.dirname(__file__), "..", "expenses.py")
++
++
++class TestCLI(unittest.TestCase):
++    def run_cli(self, *a):
++        with tempfile.TemporaryDirectory() as d:
++            return subprocess.run([sys.executable, SCRIPT, *a], cwd=d,
++                                  capture_output=True, text=True)
++
++    def test_R3_no_args_exit_2(self):
++        self.assertEqual(self.run_cli().returncode, 2)
++
++    def test_R3_unknown_format_exit_2(self):
++        self.assertEqual(self.run_cli("report", "xml").returncode, 2)
++
++    def test_R3_add_missing_args_exit_2(self):
++        self.assertEqual(self.run_cli("add", "x").returncode, 2)
++
++    def test_report_text_still_works(self):
++        r = self.run_cli("report", "text")
++        self.assertEqual(r.returncode, 0)
++        self.assertEqual(r.stdout.strip(), "TOTAL: 0")
+ 
+ if __name__ == "__main__":
+     unittest.main()
 ```
 
 ### 8.3 The final checks
@@ -367,23 +589,46 @@ The diff (`git diff`):
 The real output of the final test run (and any other check you ran):
 
 ```text
-(paste here)
+test_R3_add_missing_args_exit_2 (test_expenses.TestCLI) ... ok
+test_R3_no_args_exit_2 (test_expenses.TestCLI) ... ok
+test_R3_unknown_format_exit_2 (test_expenses.TestCLI) ... ok
+test_report_text_still_works (test_expenses.TestCLI) ... ok
+test_R1_code_string_rejected (test_expenses.TestExpenses) ... ok
+test_R1_eval_not_run (test_expenses.TestExpenses) ... ok
+test_R2_bad_amount_not_added (test_expenses.TestExpenses) ... ok
+test_amount_number_ok (test_expenses.TestExpenses) ... ok
+test_csv_report (test_expenses.TestExpenses) ... ok
+test_json_report (test_expenses.TestExpenses) ... ok
+test_text_report (test_expenses.TestExpenses) ... ok
+test_total_all (test_expenses.TestExpenses) ... ok
+test_total_cat (test_expenses.TestExpenses) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.331s
+
+OK
 ```
 
 Tests and checks I did not run, and why:
 
 <!-- Write below this line. "None" only if it is true. -->
+Not run: tests under Python 3.8 (I only have Python 3.10 installed), a linter or type check (none is configured), CI (there is none), a test for R7 (a crash while saving), float rounding of money, csv formula injection from the AI review, and a test for `add`, `over_limit` and `load`/`save` themselves.
 
 ### 8.4 Updated scores and what remains
 
 | ID | L before | I before | Score before | L after | I after | Score after | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| | | | | | | | |
-| | | | | | | | |
+| R1 | 2 | 3 | 6 | 1 | 3 | 3 | `eval` removed from expenses.py; test_R1_eval_not_run and test_R1_code_string_rejected pass after the fix |
+| R3 | 3 | 2 | 6 | 1 | 2 | 2 | test_R3_no_args_exit_2, test_R3_unknown_format_exit_2, test_R3_add_missing_args_exit_2 pass |
+| R2 | 2 | 2 | 4 | 1 | 2 | 2 | fixed by the R1 change; test_R2_bad_amount_not_added passes |
 
 **Remaining limitations and trade-offs:**
 
 <!-- Write below this line -->
+- The `2*5` amounts do not work any more (on purpose).
+- A bad amount still ends with a `ValueError` traceback and exit code 1, there is no friendly message. A comma amount like `12,5` is also rejected this way.
+- Negative amounts are still accepted.
+- R4 (csv commas), R5 (add, over_limit, load/save have no tests), R6 (expenses.json not in .gitignore) and R7 (save is not safe if it crashes) are not fixed. R4, R5 and R6 score 4, R7 scores 3 and is only plausible.
 
 ---
 
@@ -393,24 +638,26 @@ Tests and checks I did not run, and why:
 
 | Safeguard | For this project |
 | --- | --- |
-| The task | |
-| Isolation (branch or worktree) | |
-| Allowed files | |
-| Commands | |
-| Time limit | |
-| Prohibited operations | |
-| Required artifacts | |
-| Human approval, failure and rollback | |
+| The task | Add a new `md` (markdown table) report format: one new function `fmt_md` and one line in `FORMATS` in expenses.py, plus a test |
+| Isolation (branch or worktree) | its own branch `agent/md-format` made from sis-05, or a separate git worktree; never main |
+| Allowed files | `project/expenses.py`, `project/tests/test_expenses.py` and one line in `project/README.md`. Nothing else |
+| Commands | only `python -m unittest discover tests -v` and `python expenses.py report text` / `total`; `add` only in a temp folder |
+| Time limit | 20 minutes; stop after 2 failed test runs and report |
+| Prohibited operations | no `eval`/`exec`, no new dependencies, no secrets, no network, no push to main or force push, no deleting files, no `expenses.json` inside `project/` |
+| Required artifacts | a change summary, the `git diff`, the full test log (13+ tests, all ok), and a note which risks (R1-R7) the change touches |
+| Human approval, failure and rollback | I read the diff and the test log and approve the PR myself before any merge. If tests fail or the time is over, the agent stops and reports; I delete the branch. After a bad merge: `git revert` of the merge commit |
 
 ### 9.2 Release decision
 
-**Decision:** GO / CONDITIONAL / NO-GO
+**Decision:** CONDITIONAL
 
 <!-- Keep one word above. GO is not allowed while any confirmed risk still scores 6 or more.
      Then 80-150 words: the test evidence, the register, the readiness level. Name at least two
      risk IDs. -->
 
 <!-- Write your justification below this line -->
+
+All 13 tests pass and both top risks are fixed: R1 (eval) went from 6 to 3 and R3 (arguments and exit codes) from 6 to 2, each with a test that failed first. No confirmed risk scores 6 or more now, so GO would be allowed by the rule. But the readiness level is 0, because there is no linter (row 1b), and there is no CI. R4 (csv commas), R5 (missing tests for add and load/save) and R6 (expenses.json is not ignored) are still open with score 4. I release it only with controls: I add a linter and expenses.json to .gitignore first, and nobody runs the tool on real data until R4 is fixed.
 
 ---
 
@@ -428,6 +675,13 @@ Tests and checks I did not run, and why:
 
 <!-- Write your reflection below this line -->
 
+I used Claude Sonnet 5.5 in the chat interface. It received AGENTS.md, expenses.py and test_expenses.py, but no README and no diff. The review was read-only: it did not run the code, and I ran everything myself.
+
+The most useful suggestion was R1: parse_amount passes sys.argv[3] to eval, which allows arbitrary code execution. The assistant also noticed that a non-number amount gets saved to expenses.json and then breaks every later total and report (R2). Its R3 finding was also right: missing arguments raise IndexError, and an unknown command exits with code 0. The weaker parts were the speculative ones. "README.md may not exist" and the Python 3.8 end-of-life point were guesses about files it could not see, and its line numbers were approximate. It also missed the duplicate import, which I found myself.
+
+I checked R1, R3 and R4 in temporary folders and wrote a failing test first for each fix. The tests changed my decisions. For R1 I rejected the assistant's ast.literal_eval idea because it still accepts strings and lists, so R2 would stay. I used float(s) with math.isfinite instead and accepted losing 2*5 as input. For R3 I rejected argparse and kept a small manual check. The suite grew from 3 tests to 13, and all 13 pass now. R1 dropped from 6 to 3 and R3 from 6 to 2.
+
+AGENTS.md helped: the safe-commands list, the "test first" rule and the risk-ID naming kept the work small. It lacks a risk register, and its eval ban covers only "new code". Next I want a linter, CI, a .gitignore entry for expenses.json, and tests for add and load/save.
 ---
 
 ## 11. AI evidence appendix
@@ -438,37 +692,37 @@ At least **three** complete exchanges.
 
 | | |
 | --- | --- |
-| Tool and date | |
-| Exact model | |
-| Prompt (summary) | |
-| Output I used | |
-| Problems I found in it | |
-| Changes I made | |
-| How I verified it | |
+| Tool and date | Claude, 2026-12-06 |
+| Exact model | Claude Sonnet 5.5 |
+| Prompt (summary) | Read-only risk review of expenses.py, tests/test_expenses.py and AGENTS.md: at least 6 findings in 3+ categories, no changes to files, no invented results |
+| Output I used | 9 candidate findings. I used 7 of them in 5.2 (eval, bad amount, arguments and exit code, csv comma, missing tests, AGENTS.md wording, .gitignore and data file) |
+| Problems I found in it | The claim that the eval ban in AGENTS.md is only for "new code" was unsupported (line 44 has no such limit). It said README.md may be missing, but it exists. Float rounding and csv formula injection I did not check. Some line numbers were approximate |
+| Changes I made | Dropped 2 findings (save safety and Python 3.8) from 5.2 and kept the save one as plausible R7. I renumbered the rest |
+| How I verified it | Ran the commands in temp folders, opened the files, `git check-ignore`, `git status`; labels are in 5.2 |
 
 ### 11.2 Exchange 2
 
 | | |
 | --- | --- |
-| Tool and date | |
-| Exact model | |
-| Prompt (summary) | |
-| Output I used | |
-| Problems I found in it | |
-| Changes I made | |
-| How I verified it | |
+| Tool and date | Claude, 2026-12-06 |
+| Exact model | Claude Sonnet 5.5 |
+| Prompt (summary) | Ready to use tests and code fixes according to given plan of improvement.|
+| Output I used | I reviewed and used exact code blocks |
+| Problems I found in it | Minor error like double times import|
+| Changes I made | Just didn't include import second time in code|
+| How I verified it |By test checkers before and after code fix |
 
 ### 11.3 Exchange 3
 
 | | |
 | --- | --- |
-| Tool and date | |
-| Exact model | |
-| Prompt (summary) | |
-| Output I used | |
-| Problems I found in it | |
-| Changes I made | |
-| How I verified it | |
+| Tool and date | Claude, 2026-12-06 |
+| Exact model | Claude Sonnet 5.5 |
+| Prompt (summary) | Write AGENTS.md with the seven topics and four forbidden actions; weigh Strategy for report() |
+| Output I used | The text of AGENTS.md and the for/against list for the pattern. I chose "applied" myself |
+| Problems I found in it | Only commands that exist are listed, so there is no lint command (there is no linter). The pattern gain is small with only three formats |
+| Changes I made | Pasted AGENTS.md as given; moved the `FORMATS` refactoring into two commits (tests first, then the change) |
+| How I verified it | The safe commands were run; 5 tests passed before and after the refactoring |
 
 ### 11.4 Checks I am keeping as FAIL or ERROR
 

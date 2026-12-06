@@ -72,20 +72,37 @@ def report(data, fmt):
     return f(data)
 
 
-def main():
+USAGE = "usage: expenses.py add <name> <amount> <cat> | total | report <text|csv|json>"
+
+
+def fail(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(2)
+
+
+def main(args=None):
+    if args is None:
+        args = sys.argv[1:]
+    cmd = args[0] if args else ""
+    if cmd == "add" and len(args) == 4:
+        pass
+    elif cmd == "total" and len(args) == 1:
+        pass
+    elif cmd == "report" and len(args) == 2:
+        if args[1] not in FORMATS:
+            fail("unknown format: " + args[1])
+    else:
+        fail(USAGE)
     data = load() if os.path.exists(DATA) else []
-    cmd = sys.argv[1]
     if cmd == "add":
-        data = add(data, sys.argv[2], sys.argv[3], sys.argv[4])
+        data = add(data, args[1], args[2], args[3])
         save(data)
         if over_limit(data):
             print("over limit!")
     elif cmd == "total":
         print(total(data))
-    elif cmd == "report":
-        print(report(data, sys.argv[2]))
     else:
-        print("unknown command")
+        print(report(data, args[1]))
 
 
 if __name__ == "__main__":

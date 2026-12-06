@@ -2,6 +2,8 @@ import json
 import unittest
 import sys
 import os
+import subprocess
+import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import expenses
@@ -48,6 +50,28 @@ class TestExpenses(unittest.TestCase):
     def test_amount_number_ok(self):
         self.assertEqual(expenses.parse_amount("12.5"), 12.5)
 
+SCRIPT = os.path.join(os.path.dirname(__file__), "..", "expenses.py")
+
+
+class TestCLI(unittest.TestCase):
+    def run_cli(self, *a):
+        with tempfile.TemporaryDirectory() as d:
+            return subprocess.run([sys.executable, SCRIPT, *a], cwd=d,
+                                  capture_output=True, text=True)
+
+    def test_R3_no_args_exit_2(self):
+        self.assertEqual(self.run_cli().returncode, 2)
+
+    def test_R3_unknown_format_exit_2(self):
+        self.assertEqual(self.run_cli("report", "xml").returncode, 2)
+
+    def test_R3_add_missing_args_exit_2(self):
+        self.assertEqual(self.run_cli("add", "x").returncode, 2)
+
+    def test_report_text_still_works(self):
+        r = self.run_cli("report", "text")
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout.strip(), "TOTAL: 0")
 
 if __name__ == "__main__":
     unittest.main()
