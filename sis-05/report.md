@@ -125,23 +125,40 @@ Where each topic is in the file (the heading, or the line).
 ### 4.1 The maintainability problem
 
 <!-- One problem: the file and lines, and why it makes the code harder to change. Write below this line -->
+In `expenses.py` lines 43-58 the function `report()` is one `if/elif` chain, one branch per format (text, csv, json). To add a new format (for example md) I have to edit this function, and every branch repeats the same `TOTAL` line with `total(data)`. Before the change only the text branch had a test, csv and json had none.
 
 ### 4.2 The pattern I evaluated
 
 <!-- Strategy, Adapter, or another you can name; what it would change for this problem. Write below this line -->
+Strategy, in a light form. Each format becomes its own function (`fmt_text`, `fmt_csv`, `fmt_json`) and `report()` takes the right one from a dict. It does not change what the program prints. It would make adding a format a new function plus one line in the dict, and each format can be tested alone. The cost is more lines and one more name to know (`FORMATS`). With only three formats the gain is small, but the problem is real.
 
 ### 4.3 My decision, before and after
 
-**Decision:** applied / not warranted
+**Decision:** applied
 
 <!-- Why, and the structure before and after (functions, modules, or a diagram in a code block). Write below this line -->
+I decided to apply it because the `if/elif` was the part of the code I would have to touch most for a new format, and the change is small. I first added tests for csv and json and checked that they pass on the old code, so I could prove the behaviour stays the same.
+
+Before: `report(data, fmt)` with three branches inside.
+After: `fmt_text(data)`, `fmt_csv(data)`, `fmt_json(data)`, the dict `FORMATS`, and `report(data, fmt)` that looks up the function (unknown format still returns "unknown format").
 
 ### 4.4 The acceptance criteria still hold
 
 The real output of the same checks, run after the decision:
 
 ```text
-(paste here)
+test_csv_report (test_expenses.TestExpenses) ... ok
+test_json_report (test_expenses.TestExpenses) ... ok
+test_text_report (test_expenses.TestExpenses) ... ok
+test_total_all (test_expenses.TestExpenses) ... ok
+test_total_cat (test_expenses.TestExpenses) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.001s
+
+OK
+
+TOTAL: 0
 ```
 
 ---
