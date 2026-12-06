@@ -1,8 +1,8 @@
 # SIS #05 — Report
 
-**Name:**
-**Group:**
-**Date:**
+**Name:** Nurali Myrzaly
+**Group:** Monday 16:00
+**Date:** 06.12.2026
 
 Fill in every section. **Do not delete, rename or renumber the headings.** The checker and the
 grader find your answers by them. You can add rows to any table, but never remove its header.
@@ -13,13 +13,13 @@ grader find your answers by them. You can add rows to any table, but never remov
 
 | | |
 | --- | --- |
-| Project (name, and what it does in one line) | |
-| Language and stack | |
-| Where it comes from (my own / Smart Campus / other: say what) | |
-| Baseline commit — the project brought in unchanged (§3 of the README) | |
-| Assistant (tool) | |
-| Exact model (with its version, or `not displayed`) | |
-| Where I ran the commands (my computer / Codespace / Bolt terminal / …) | |
+| Project (name, and what it does in one line) | Expense tracker: a command line program that saves expenses to a JSON file, shows the total and prints a report as text, csv or json |
+| Language and stack | Python 3.10, standard library only (json, sys, os), tests with unittest |
+| Where it comes from (my own / Smart Campus / other: say what) |my own|
+| Baseline commit — the project brought in unchanged (§3 of the README) |03a8b86 |
+| Assistant (tool) |Claude |
+| Exact model (with its version, or `not displayed`) |Claude Sonnet 5.5 |
+| Where I ran the commands (my computer / Codespace / Bolt terminal / …) | my computer (Windows, PowerShell, Python 3.10) |
 
 ---
 
@@ -31,11 +31,11 @@ Real paths in `project/`.
 
 | Part | Where (paths) and what it does |
 | --- | --- |
-| Entry points | |
-| Modules | |
-| Dependencies (and where they are declared) | |
-| Tests | |
-| Build / run scripts | |
+| Entry points | `project/expenses.py`: `main()` (line 61) reads `sys.argv` and runs the commands `add`, `total` and `report`; started with `python expenses.py <command>` |
+| Modules | One module, `project/expenses.py`: `load`/`save` (JSON file `expenses.json`), `parse_amount` (turns the amount string into a number), `add`, `total` (all or by category), `over_limit` (limit 500), `report` (text / csv / json), `main` |
+| Dependencies (and where they are declared) | None. Only the standard library; there is no requirements.txt or package file (`project/README.md` says "No third-party dependencies") |
+| Tests | `project/tests/test_expenses.py`: 3 unittest tests (`test_total_all`, `test_total_cat`, `test_text_report`) |
+| Build / run scripts | No build step and no scripts. Run: `python expenses.py ...`; tests: `python -m unittest discover tests` (from `project/README.md`) |
 
 ### 2.2 Commands
 
@@ -44,16 +44,28 @@ At least three. **Kind:** `test`, `lint`, `type`, `build` or `run`. **Exists:** 
 
 | Command | Kind | Exists | Result | Note |
 | --- | --- | --- | --- | --- |
-| | | | | |
-| | | | | |
-| | | | | |
+| `python -m unittest discover tests -v` | test | yes | pass | 3 tests ran, all ok |
+| `python expenses.py report text` | run | yes | pass | prints `TOTAL: 0` because there is no expenses.json yet |
+| `python -m pyflakes expenses.py` | lint | no | missing | `No module named pyflakes`, no linter is installed or configured |
 
 ### 2.3 Baseline output
 
 The **real** output of the baseline test run (or of running the program, if there were no tests):
 
 ```text
-(paste here)
+PS C:\Users\nural\Desktop\se-practice\sis-05\project> python -m unittest discover tests -v
+test_text_report (test_expenses.TestExpenses) ... ok
+test_total_all (test_expenses.TestExpenses) ... ok
+test_total_cat (test_expenses.TestExpenses) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+
+OK
+PS C:\Users\nural\Desktop\se-practice\sis-05\project> python expenses.py report text
+TOTAL: 0
+PS C:\Users\nural\Desktop\se-practice\sis-05\project> python -m pyflakes expenses.py
+C:\Users\nural\AppData\Local\Programs\Python\Python310\python.exe: No module named pyflakes
 ```
 
 ### 2.4 Weaknesses and missing checks
@@ -63,9 +75,11 @@ it) or `assumption` (not yet shown).
 
 | # | Weakness or missing check | Evidence | Kind |
 | --- | --- | --- | --- |
-| 1 | | | |
-| 2 | | | |
-| 3 | | | |
+| 1 | `parse_amount` uses `eval()` on what the user types, so any python code in the amount gets executed | `expenses.py` line 22: `return eval(s)` | fact |
+| 2 | `load()` and `save()` open the file and never close it (no `with`) | `expenses.py` lines 10 and 16: `f = open(DATA)` and `f = open(DATA, "w")` | fact |
+| 3 | no linter at all, so nothing checks the code style or unused stuff | `python -m pyflakes expenses.py` -> `No module named pyflakes`, and no lint config in `project/` | fact |
+| 4 | no checking of the input: negative amounts are accepted and `add` with missing arguments probably crashes | `expenses.py` lines 63 and 65 use `sys.argv[1]`, `sys.argv[2..4]` directly, nothing checks the amount. I did not run it with bad input yet | assumption |
+| 5 | `report()` is one long `if/elif` chain, every new format means editing this function | `expenses.py` lines 43-58 | fact |
 
 ### 2.5 Acceptance criteria
 
@@ -73,9 +87,10 @@ Three to five things that must still be true after every change, and how you che
 
 | ID | Must remain true | How I check it (a test, a command, a step) |
 | --- | --- | --- |
-| AC1 | | |
-| AC2 | | |
-| AC3 | | |
+| AC1 | `total()` adds up all expenses, and only one category when a category is given | tests `test_total_all` and `test_total_cat`: `python -m unittest discover tests -v` |
+| AC2 | the text report keeps its format: one line per expense and `TOTAL: <sum>` at the end | test `test_text_report`, same command |
+| AC3 | the program starts and prints a report without crashing | `python expenses.py report text` prints `TOTAL: 0` (when there is no expenses.json) |
+| AC4 | a normal amount like `12.5` is still saved by `add` and shows in `total` | manual step in an empty temp folder: `python expenses.py add lunch 12.5 food` then `python expenses.py total` must print `12.5` |
 
 ---
 
@@ -85,9 +100,9 @@ Three to five things that must still be true after every change, and how you che
 
 | | |
 | --- | --- |
-| File (`project/AGENTS.md` or `project/CLAUDE.md`) | |
-| Created or improved? | |
-| Does the assistant load it by itself? (`yes` / `no, I pasted it` / `not sure, I pasted it`) | |
+| File (`project/AGENTS.md` or `project/CLAUDE.md`) | `project/AGENTS.md` |
+| Created or improved? | created (the project had no agent instructions before) |
+| Does the assistant load it by itself? (`yes` / `no, I pasted it` / `not sure, I pasted it`) | no, I pasted it |
 
 ### 3.2 What it covers
 
@@ -95,13 +110,13 @@ Where each topic is in the file (the heading, or the line).
 
 | Topic | Where in the file |
 | --- | --- |
-| Purpose | |
-| Architecture | |
-| Setup | |
-| Safe commands | |
-| Coding conventions | |
-| Test expectations | |
-| Forbidden actions | |
+| Purpose | `## Purpose` |
+| Architecture | `## Architecture` |
+| Setup | `## Setup` |
+| Safe commands | `## Safe commands` (three commands that exist, `add` only in a temp folder) |
+| Coding conventions | `## Coding conventions` |
+| Test expectations | `## Test expectations` |
+| Forbidden actions | `## Forbidden actions` (secrets, production deploy, destructive commands, dependency changes) |
 
 ---
 
