@@ -170,7 +170,7 @@ TOTAL: 0
 How you made sure the assistant could not modify files, and what it was given:
 
 <!-- Write below this line -->
-I used a separate new chat with Claude Sonnet 5.5, date: 2026-12-06. No folder was connected, so the assistant had no way to change files. I pasted expenses.py, tests/test_expenses.py and AGENTS.md into the message as text. Afterwards I ran `git status` in the repository and it said `nothing to commit, working tree clean`.
+I used a separate new chat with Claude Sonnet 5.5, date: 2026-12-06. No folder was connected, so the assistant had no way to change files. I uploaded expenses.py, tests/test_expenses.py and AGENTS.md. Afterwards I ran `git status` in the repository and it said `nothing to commit, working tree clean`.
 
 What you sent, exactly:
 
@@ -275,18 +275,20 @@ At least five risks, at least two `confirmed`. **Component:** a path in `project
 
 | ID | Category | Cause → event → consequence | Component | Evidence | Status | L | I | Score | Mitigation | Owner | Verification plan |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| R1 | | | | | | | | | | | |
-| R2 | | | | | | | | | | | |
-| R3 | | | | | | | | | | | |
-| R4 | | | | | | | | | | | |
-| R5 | | | | | | | | | | | |
+| R1 | security | amount goes into `eval` -> a user or agent passes an expression instead of a number -> it runs as python code with my rights | `project/expenses.py` | §5.2 #1: line 22 `return eval(s)`, `total` printed 2 for "1+1" | confirmed | 2 | 3 | 6 | replace `eval` with `float()` in `parse_amount` and reject bad input | me | test `test_R1_...` passes the string `1+1` and must fail (ValueError); run unittest |
+| R2 | correctness | a non-number amount passes `parse_amount` -> it is saved to expenses.json -> every later `total` and `report` fails with TypeError | `project/expenses.py` | §5.2 #2: `TypeError` at line 34, error came after `save()` at line 77 | confirmed | 2 | 2 | 4 | fixed together with R1 (`float()` raises before anything is saved) | me | after the R1 fix, `add bad "'abc'" food` must fail and expenses.json must stay unchanged |
+| R3 | correctness | `main` does not check the arguments and unknown input returns exit code 0 -> a script or agent sees success when it failed or crashes with IndexError | `project/expenses.py` | §5.2 #3: `IndexError` at line 74, `report xml` printed `unknown format` and `$LASTEXITCODE` was 0 | confirmed | 3 | 2 | 6 | check the number of arguments, print usage to stderr and exit with code 2 for bad command or format | me | test `test_R3_...` calls `main` with bad arguments and expects `SystemExit` with code 2 |
+| R4 | correctness | csv is built with string joins -> a comma in the name adds a column -> the report is read wrong | `project/expenses.py` | §5.2 #4: `a,b,1,food` is 4 fields under a 3 column header | confirmed | 2 | 2 | 4 | build the csv with the standard `csv` module | me | test with the name `a,b` and parse the row back with `csv.reader` |
+| R5 | maintainability | missing: tests for parse_amount, add, over_limit and main -> a change in these functions is not noticed -> bugs like R1-R3 stay | missing: tests for parse_amount, add, over_limit, load/save, main | §5.2 #5: 5 tests, none of them calls these functions | confirmed | 2 | 2 | 4 | add tests together with each mitigation (R1, R3) | me | list of tests vs functions after Task 7 |
+| R6 | agent operations | `expenses.json` is not in .gitignore and is created in the current folder -> an agent or I run `add` in `project/` and commit real expense data | `.gitignore` (the file in the repo root) | §5.2 #7: `git check-ignore -v` printed nothing for expenses.json | confirmed | 2 | 2 | 4 | add `expenses.json` to .gitignore | me | `git check-ignore -v sis-05/project/expenses.json` must print the rule |
+| R7 | correctness | `save()` opens the file for writing before `json.dump` and never closes it -> a crash in between leaves an empty or half written file -> the history is lost | `project/expenses.py` | not reproduced, I only read lines 15-17 (open without `with`, then dump) | plausible | 1 | 3 | 3 | use `with` and write to a temp file, then replace | me | would need a test that fails during writing, not done |
 
 ### 6.2 The top two for action
 
 Two confirmed risks, highest score first, each with the evidence that justifies its score.
 
-1. **R?** —
-2. **R?** —
+1. **R1** — score 6 (L2 x I3). `eval` on the amount runs any python expression, I saw `1+1` evaluated (`total` printed 2). It is the highest impact (I3): code runs with my rights.
+2. **R3** — score 6 (L3 x I2). Wrong or missing arguments are the most likely mistake: `python expenses.py` gives `IndexError` and `report xml` exits with code 0, so a script cannot tell failure from success. R2 is fixed by the same change as R1, so I take R3 as the second mitigation.
 
 ---
 
