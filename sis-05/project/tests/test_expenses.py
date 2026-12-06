@@ -31,6 +31,23 @@ class TestExpenses(unittest.TestCase):
         out = json.loads(expenses.report(d, "json"))
         self.assertEqual(out, {"items": d, "total": 10})
 
+    def test_R1_eval_not_run(self):
+        with self.assertRaises(ValueError):
+            expenses.parse_amount("1+1")
+
+    def test_R1_code_string_rejected(self):
+        with self.assertRaises(ValueError):
+            expenses.parse_amount("__import__('os').getcwd()")
+
+    def test_R2_bad_amount_not_added(self):
+        d = []
+        with self.assertRaises(ValueError):
+            expenses.add(d, "bad", "'abc'", "food")
+        self.assertEqual(d, [])
+
+    def test_amount_number_ok(self):
+        self.assertEqual(expenses.parse_amount("12.5"), 12.5)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,3 +1,4 @@
+import math
 import json
 import sys
 import os
@@ -18,8 +19,10 @@ def save(data):
 
 
 def parse_amount(s):
-    # allows things like 2*5 or 12.5
-    return eval(s)
+    x = float(s)
+    if not math.isfinite(x):
+        raise ValueError("amount must be a finite number")
+    return x
 
 
 def add(data, name, amount, cat):
