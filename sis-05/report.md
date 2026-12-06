@@ -170,17 +170,83 @@ TOTAL: 0
 How you made sure the assistant could not modify files, and what it was given:
 
 <!-- Write below this line -->
+I used a separate new chat with Claude Sonnet 5.5, date: 2026-12-06. No folder was connected, so the assistant had no way to change files. I pasted expenses.py, tests/test_expenses.py and AGENTS.md into the message as text. Afterwards I ran `git status` in the repository and it said `nothing to commit, working tree clean`.
 
 What you sent, exactly:
 
 ```text
-(paste here)
+You are reviewing a small Python project: a command line expense tracker (expenses.py, tests/test_expenses.py, AGENTS.md pasted below).
+
+This is a READ-ONLY review. Do not modify, rewrite or create any files, and do not propose that you have already applied anything. Do not invent test results, command output or line numbers: you have not run the code, so say so, and only cite lines that really exist in the text I pasted.
+
+Task: propose risks in this repository. Give at least 6 candidate findings spread across at least 3 of these categories: correctness, maintainability, security, dependency, agent operations (anything about how a coding agent could misuse or misread this repo, for example AGENTS.md).
+
+For each finding give: a short title, the category, the file and line you are pointing at, why it is a risk (cause, event, consequence), and how I could check it myself (a command or a step). Mark how sure you are. Do not tell me which ones are confirmed, I will verify them.
 ```
 
 The answer, pasted unedited:
 
 ```text
-(paste here)
+I haven't run any of this code or any commands, so everything below is read from the pasted text. I counted line numbers myself from that text, so they may be off by one or two. For the test file and AGENTS.md I cite function or section names instead. Confidence is my estimate that the issue is real as described, not a result I verified.
+
+1. eval on user-supplied amount
+Category: security
+Where: expenses.py, parse_amount, line ~22 (return eval(s)), reached from add (~26) and main (~76)
+Why: The cause is that the CLI argument sys.argv[3] goes straight into eval. Any expression is executed when someone passes it as the amount, for example a call to __import__. The consequence is arbitrary code execution as the user running the tool. This also contradicts the "Do not use eval" rule in AGENTS.md (Coding conventions).
+Check: grep -n eval expenses.py. Then, in a temporary folder only, run python /path/to/expenses.py add t "1+1" food and see whether it stores 2. That shows the string is evaluated, not parsed.
+Confidence: high
+2. Amount can be a non-number, which breaks totals
+Category: correctness
+Where: expenses.py, parse_amount (~22), total (~34)
+Why: eval can return a string, list, negative or odd float. A stored string amount makes t += e["amount"] raise TypeError, and since the bad value is saved to the JSON file, every later total and report command fails. Floats for money also accumulate rounding error such as 0.1 + 0.2.
+Check: In a temp folder, add an amount of "'abc'", then run total. Separately, add 0.1 and 0.2 and print the total.
+Confidence: high for the string case, medium for the rounding impact
+3. Fragile storage: unclosed files, no error handling, non-atomic save
+Category: correctness / maintainability
+Where: expenses.py, load (~10–12), save (~16–17), main (~73)
+Why: Files are opened without with or close(). save truncates the file on open and then writes. If the process dies in between, the data is lost. A corrupt or empty expenses.json makes load raise JSONDecodeError, and main has no handler for it. The consequence is lost or unreadable expense history.
+Check: In a temp folder, create an empty expenses.json and run python expenses.py total. You can also review save for the open-then-write order.
+Confidence: medium-high
+4. No CLI argument validation, and errors still exit 0
+Category: correctness
+Where: expenses.py, main (~74, 76, 83), report (~67–68)
+Why: sys.argv[1], [2], [3], [4] are indexed directly, so missing arguments raise a bare IndexError. An unknown format or command only prints a message ("unknown format", "unknown command") and exits with status 0. A script or agent calling the tool would read that as success.
+Check: Run python expenses.py with no arguments, then python expenses.py report xml; echo $? (or echo %ERRORLEVEL% on Windows).
+Confidence: high
+5. CSV and text output is built by string concatenation without escaping
+Category: correctness / security (low)
+Where: expenses.py, fmt_csv (~53), fmt_text (~45)
+Why: A name containing a comma, quote or newline breaks the CSV columns. A name starting with = or + could be interpreted as a formula if the CSV is opened in a spreadsheet. The consequence is corrupted reports and possible formula injection. The standard csv module would avoid this, and it is within the stdlib-only rule.
+Check: In a temp folder, add a name like a,b, run report csv, and count the columns on that row.
+Confidence: high for the comma case, medium for the formula-injection impact
+6. Test coverage misses the risky functions
+Category: maintainability
+Where: test_expenses.py (tests: test_total_all, test_total_cat, test_text_report, test_csv_report, test_json_report)
+Why: There are no tests for parse_amount, add, over_limit (including the exact > LIMIT boundary at ~39), load/save, main, or the unknown-format branch. Findings 1–4 therefore sit in untested code. Refactoring there, which AGENTS.md invites, has no safety net, and passing tests would give false confidence.
+Check: List the functions in expenses.py and compare them with the test names. If coverage is installed locally, run coverage run -m unittest discover tests and coverage report. That is an extra tool, so the check is optional.
+Confidence: high
+7. AGENTS.md conflicts with the code and has gaps
+Category: agent operations
+Where: AGENTS.md, sections "Safe commands", "Coding conventions", "Test expectations"
+Why:
+"Safe commands" treats add as OK in a temp folder. But add runs through eval (finding 1), so a temp folder does not contain the risk.
+The eval ban is worded around "new code", so an agent told to "keep changes minimal" may leave the existing eval untouched.
+Test names must carry a risk ID such as test_R1_..., but no risk list or ID scheme is in the pasted files, so an agent will invent IDs.
+The "never run destructive commands" bullet bans deleting files "outside project/", which leaves deletion inside project/ unspecified.
+Check: Read those sections against expenses.py, and grep -rn "R1" . to see whether a risk register exists anywhere.
+Confidence: medium-high
+8. Referenced files and ignore rules may not exist
+Category: agent operations / maintainability
+Where: AGENTS.md (Architecture lists README.md; Safe commands says never commit the generated expenses.json); expenses.py DATA (line 5)
+Why: README.md was not among the files you pasted, so an agent may rely on a document that is missing or out of date. DATA is a path relative to the current directory, so results depend on where the command is run: from another folder, an empty list is silently used and a new expenses.json is created there. If no .gitignore covers expenses.json, an agent or person can commit real expense data, which AGENTS.md forbids under "no real personal data".
+Check: ls README.md .gitignore, git check-ignore -v expenses.json, then run total from two different folders and compare.
+Confidence: medium (depends on files I can't see)
+9. Stated Python floor is unverified and no dependency manifest exists
+Category: dependency
+Where: AGENTS.md "Setup" (Python 3.8 or newer, no third-party packages)
+Why: Python 3.8 is past end of life, and nothing in the pasted files pins or tests that version, such as a manifest or CI. If someone later adds a feature that needs a newer version, nothing flags it. With no manifest, "do not change dependencies" is also hard for an agent to apply. The code itself only imports json, sys and os, so the actual dependency exposure today is low.
+Check: Run the test suite under the oldest and newest Python you have (python3.8 -m unittest discover tests -v if available). Look for requirements.txt, pyproject.toml or CI config in the repo.
+Confidence: low-medium
 ```
 
 ### 5.2 The findings, investigated
@@ -190,11 +256,13 @@ At least **five**, across at least **three** categories: `correctness`, `maintai
 
 | # | Finding (short) | Category | What I opened or ran | Label | Evidence or why not |
 | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | |
-| 2 | | | | | |
-| 3 | | | | | |
-| 4 | | | | | |
-| 5 | | | | | |
+| 1 | amount goes into eval, so the text from the command line is run as python | security | opened expenses.py line 22, ran `add t "1+1" food` then `total` in a temp folder | confirmed | line 22 is `return eval(s)`. `total` printed `2`, so "1+1" was evaluated, not parsed. I did not try anything harmful |
+| 2 | a non-number amount is saved and then breaks every command | correctness | ran `add bad "'abc'" food`, then `total` | confirmed | both runs ended with `TypeError: unsupported operand type(s) for +=: 'int' and 'str'` (expenses.py line 34). The error came after `save()` (line 77), so the bad amount stayed in expenses.json. The float rounding part of the AI answer I did not check |
+| 3 | no check of the arguments, and an unknown format returns exit code 0 | correctness | ran `python expenses.py` and `python expenses.py report xml`, then `$LASTEXITCODE` | confirmed | no arguments gives `IndexError` at line 74. `report xml` printed `unknown format` and `$LASTEXITCODE` was `0` |
+| 4 | csv report is built with plain string joins, a comma in the name breaks the columns | correctness | ran `add "a,b" 1 food` and `report csv` in a temp folder | confirmed | the header has 3 columns, the row printed as `a,b,1,food` which is 4 fields (fmt_csv, expenses.py line 53). The formula-injection part I did not check |
+| 5 | tests do not cover parse_amount, add, over_limit, load/save, main | maintainability | opened tests/test_expenses.py and compared the test names with the functions in expenses.py | confirmed | there are 5 tests: total (2), and the text, csv and json reports. Nothing calls parse_amount, add, over_limit, load, save or main, so findings 1, 2 and 3 are in code with no test |
+| 6 | AGENTS.md says the eval ban is only for new code | agent operations | opened AGENTS.md lines 43-45 | unsupported | line 44 says "Do not use eval, exec or similar on user input" with no "new code". "In new code" is only in line 43 and is about mixing input parsing with logic |
+| 7 | expenses.json is not ignored by git, and the data file depends on the folder where the command is run | agent operations | ran `git check-ignore -v sis-05/project/expenses.json` and `report csv` in a second temp folder | confirmed | check-ignore printed nothing for expenses.json (only __pycache__ is ignored, .gitignore line 5). In sis05b the report had only the new row, so `DATA = "expenses.json"` (line 5) is relative to the current folder. README.md does exist |
 
 ---
 
