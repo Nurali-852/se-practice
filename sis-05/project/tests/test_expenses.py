@@ -1,3 +1,4 @@
+import json
 import unittest
 import sys
 import os
@@ -20,6 +21,15 @@ class TestExpenses(unittest.TestCase):
     def test_text_report(self):
         d = [{"name": "a", "amount": 10, "cat": "food"}]
         self.assertEqual(expenses.report(d, "text"), "a: 10 (food)\nTOTAL: 10")
+
+    def test_csv_report(self):
+        d = [{"name": "a", "amount": 10, "cat": "food"}]
+        self.assertEqual(expenses.report(d, "csv"), "name,amount,cat\na,10,food\nTOTAL,10,")
+
+    def test_json_report(self):
+        d = [{"name": "a", "amount": 10, "cat": "food"}]
+        out = json.loads(expenses.report(d, "json"))
+        self.assertEqual(out, {"items": d, "total": 10})
 
 
 if __name__ == "__main__":
