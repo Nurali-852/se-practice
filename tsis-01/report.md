@@ -119,7 +119,7 @@ is optional: a question you asked me, and the answer, if any.
 | CP2 Design | 2026-12-11 | 80df25c | none | Sitemap, desktop and mobile wireframes, use-case and component diagrams in PlantUML, architecture with language switching, 2 design decisions with trade-offs |
 | CP3 Prototype | 2026-12-11 | 69f9586 | none | First AI output committed unchanged (eabb0a4), the prompt in §5.1, site uploaded to https://nurali-myrzaly.infinityfree.io. Risks I see: pages are almost empty without JavaScript, GitHub link goes to my profile not the repo, Kazakh terms still need my check, http:// is not redirected to https:// |
 | CP4 Quality | 2026-12-11 | 29372d7 | none | Translations table, 17 executed tests (T-13 FAIL then fixed, T-15 PASS), Lighthouse, W3C, console script in Chrome and Edge, user test with a friend, debugging of http redirect (733452d), refactoring of main.js (9f7c451), review fixes (0900f5b), 404 regression fixed (29372d7), Exchanges 4-6 |
-| CP5 Launch | | | | |
+| CP5 Launch | 2026-12-11 | 4a6063a | none | Site live on https://nurali-myrzaly.infinityfree.io with the http to https redirect and the review fixes, all 71 console checks PASS, Lighthouse on https 99/100/100/90, reflection written, launch record §9, release tag tsis-01-release on 4a6063a, AI_USAGE.md and submission.yml filled |
 
 ---
 
@@ -476,12 +476,12 @@ At least 3 `accepted`, 1 `corrected` (accepted after you fixed it) and 1 `reject
 
 | | |
 | --- | --- |
-| Public URL (https://…) | |
-| Final commit | |
-| Release tag | |
-| Launch date | |
-| Hosting limitations | |
-| Known limitations | |
+| Public URL (https://…) | https://nurali-myrzaly.infinityfree.io |
+| Final commit | 4a6063a |
+| Release tag | tsis-01-release |
+| Launch date | 2026-12-11 |
+| Hosting limitations | Free InfinityFree subdomain: only the automatic system-wide SSL certificate (no custom certificate, evidence of the panel message), bot protection that adds ?i=1 / ?i=2 and blocks non-browser tools (curl, W3C validator by URI), File Manager did not show the uploaded .htaccess so it was missing once (T-16) |
+| Known limitations | Too little text (my friend and review findings 8, 9); without JavaScript the pages are almost empty (design decision 1); the redirect is 302, not 301 yet; tab order at 768 px and wider (finding 3) and error messages not live regions (finding 7) are not fixed; GitHub link goes to my profile, not the project repository |
 
 ### 9.2 Checks on the deployed site
 
@@ -501,7 +501,7 @@ Use the same IDs as `known_fails` in `submission.yml`. Write `none` if the run i
 
 | Check | Why it stays |
 | --- | --- |
-| | |
+| none | |
 
 ---
 
