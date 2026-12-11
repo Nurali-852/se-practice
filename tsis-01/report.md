@@ -246,12 +246,35 @@ is none.
 
 ### 5.1 The first version
 
-**First usable output, committed unchanged:** (the commit hash)
+**First usable output, committed unchanged:** eabb0a4
 
 The exact initial prompt:
 
 ```text
-(paste here)
+Now build the first full version of the site, following my requirements and the design above.
+
+My real content (use ONLY these facts, do not invent projects, awards, skills or numbers):
+- Name: Nurali Myrzaly (in Kazakh and Russian: Нурали Мырзалы)
+- Study: KBTU (Kazakh-British Technical University), major Information Systems
+- School: NSPM (National School of Physics and Mathematics), Almaty, graduated in 2023
+- Hobbies: playing and watching Counter-Strike 2, watching anime, learning new technologies in drones and neural networks
+- Completed courses I am proud of: Enumerative Combinatorics, Deep Learning (at the university). Write 1-2 sentences what such a course teaches, no grades
+- Project: team project of 2 people from the web development course - a marketplace website on Django with user roles and a product catalog. We split the work in half. My part: the cart logic and how the cart interacts with the models, the main catalog view, and the login (authentication) page. Say clearly it was a team project and only my part is described. Do not name my teammate. Link: https://github.com/Nurali-852
+- Achievements: completed these two hard courses; learned to drive a car with a manual gearbox
+- Plans: research how technology can solve problems of a city. Example: a centralized city monitoring system like in China - I want to learn how it works and how it could be implemented in Kazakhstan. Mention that such systems also raise privacy questions
+- Contact: e-mail nurali_myrzali.06@mail.ru, GitHub https://github.com/Nurali-852
+
+Files in folder site/:
+- index.html, about.html, portfolio.html, plans.html, contact.html, 404.html. Semantic HTML5 (header, nav, main, section, footer). Each page: <meta charset="utf-8">, viewport, <title>, <meta name="description">, <link rel="alternate" hreflang="kk|ru|en">, alt on every img.
+- js/i18n.js: ONE object `const I18N = {` where the language keys are written exactly `kk: {`, `ru: {`, `en: {` each on its own line. It holds ALL texts: content, menu, buttons, form labels, validation messages, privacy text, page titles and descriptions, 404 text. HTML only has data-i18n keys, no repeated texts.
+- js/main.js: language switch with buttons ҚАЗ / РУС / ENG on every page, keeps the visitor on the same page, sets <html lang> and document.title, saves the choice in localStorage (in try/catch), also reads ?lang=kk|ru|en; mobile menu button with aria-expanded; contact form validation (all fields required, e-mail format, message max 500 characters, name max 100) with messages in the current language, then opens mailto with subject and body.
+- The privacy text on the Contact page must say: what I publish (name, study, school, hobbies, e-mail, GitHub), what I don't publish (phone, address, student ID, grades, documents, photo), that the site does not store messages, and that my e-mail is visible in the page code because of mailto.
+- .htaccess with ErrorDocument 404 /404.html; 404.html uses root paths (/css/style.css, /js/i18n.js, /js/main.js).
+- css/style.css: mobile-first, breakpoint 768px, visible :focus-visible, contrast WCAG AA, small CSS animations turned off with prefers-reduced-motion, no inline styles, system font stack, simple inline SVG icons only (no CS2 or anime images).
+- site/README.md: scope, how to open locally, how to deploy to InfinityFree (File Manager -> htdocs), licences of reused parts (none).
+- site/AGENTS.md with headings: Scope, Commands, Conventions, Acceptance criteria (list my AC-01..AC-08).
+Kazakh must be natural and use correct letters ә ғ қ ң ө ұ ү һ і. Write texts in a simple friendly student tone, not marketing style.
+Output every file in full, one code block per file with its path.
 ```
 
 ### 5.2 Clean-up of the generated code

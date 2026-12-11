@@ -280,26 +280,62 @@ Not perfect: the wireframes are very simple and show only the Home page, and the
 
 | | |
 | --- | --- |
-| Phase (planning / implementation / testing / debugging / refactoring / review) | |
-| Tool and model | |
-| Date | |
-| Context given (files, requirements, constraints) | |
+| Phase (planning / implementation / testing / debugging / refactoring / review) | implementation |
+| Tool and model | Claude.ai (free plan), Claude Sonnet 5.5 |
+| Date | 2026-12-11 |
+| Context given (files, requirements, constraints) | Same chat as Exchange 1, so it had my FR, NFR, US and AC and its own design; plus my real facts, the list of files, the constraints (static, InfinityFree, kk/ru/en in one i18n.js, ҚАЗ / РУС / ENG, message max 500, no private data) |
 
 ### Prompt
 
 ```text
-(paste here)
+Now build the first full version of the site, following my requirements and the design above.
+
+My real content (use ONLY these facts, do not invent projects, awards, skills or numbers):
+- Name: Nurali Myrzaly (in Kazakh and Russian: Нурали Мырзалы)
+- Study: KBTU (Kazakh-British Technical University), major Information Systems
+- School: NSPM (National School of Physics and Mathematics), Almaty, graduated in 2023
+- Hobbies: playing and watching Counter-Strike 2, watching anime, learning new technologies in drones and neural networks
+- Completed courses I am proud of: Enumerative Combinatorics, Deep Learning (at the university). Write 1-2 sentences what such a course teaches, no grades
+- Project: team project of 2 people from the web development course - a marketplace website on Django with user roles and a product catalog. We split the work in half. My part: the cart logic and how the cart interacts with the models, the main catalog view, and the login (authentication) page. Say clearly it was a team project and only my part is described. Do not name my teammate. Link: https://github.com/Nurali-852
+- Achievements: completed these two hard courses; learned to drive a car with a manual gearbox
+- Plans: research how technology can solve problems of a city. Example: a centralized city monitoring system like in China - I want to learn how it works and how it could be implemented in Kazakhstan. Mention that such systems also raise privacy questions
+- Contact: e-mail nurali_myrzali.06@mail.ru, GitHub https://github.com/Nurali-852
+
+Files in folder site/:
+- index.html, about.html, portfolio.html, plans.html, contact.html, 404.html. Semantic HTML5 (header, nav, main, section, footer). Each page: <meta charset="utf-8">, viewport, <title>, <meta name="description">, <link rel="alternate" hreflang="kk|ru|en">, alt on every img.
+- js/i18n.js: ONE object `const I18N = {` where the language keys are written exactly `kk: {`, `ru: {`, `en: {` each on its own line. It holds ALL texts: content, menu, buttons, form labels, validation messages, privacy text, page titles and descriptions, 404 text. HTML only has data-i18n keys, no repeated texts.
+- js/main.js: language switch with buttons ҚАЗ / РУС / ENG on every page, keeps the visitor on the same page, sets <html lang> and document.title, saves the choice in localStorage (in try/catch), also reads ?lang=kk|ru|en; mobile menu button with aria-expanded; contact form validation (all fields required, e-mail format, message max 500 characters, name max 100) with messages in the current language, then opens mailto with subject and body.
+- The privacy text on the Contact page must say: what I publish (name, study, school, hobbies, e-mail, GitHub), what I don't publish (phone, address, student ID, grades, documents, photo), that the site does not store messages, and that my e-mail is visible in the page code because of mailto.
+- .htaccess with ErrorDocument 404 /404.html; 404.html uses root paths (/css/style.css, /js/i18n.js, /js/main.js).
+- css/style.css: mobile-first, breakpoint 768px, visible :focus-visible, contrast WCAG AA, small CSS animations turned off with prefers-reduced-motion, no inline styles, system font stack, simple inline SVG icons only (no CS2 or anime images).
+- site/README.md: scope, how to open locally, how to deploy to InfinityFree (File Manager -> htdocs), licences of reused parts (none).
+- site/AGENTS.md with headings: Scope, Commands, Conventions, Acceptance criteria (list my AC-01..AC-08).
+Kazakh must be natural and use correct letters ә ғ қ ң ө ұ ү һ і. Write texts in a simple friendly student tone, not marketing style.
+Output every file in full, one code block per file with its path.
 ```
 
 ### Response
 
 ```text
-(paste here)
+I built `site.zip` with all the files for `site/`. Only the JavaScript syntax was checked, so I haven't tested it in a browser or run Lighthouse, the W3C validator or `check_tsis.py`.
+Before you submit:
+
+* School name: your requirements say RFMSh, but this message says NSPM. I used NSPM, so update FR-02 to match.
+* GitHub link: `github.com/Nurali-852` is your profile, not the project itself. For FR-03 and AC-05, use the repository link if it's public (check that it contains no keys, and ask your teammate first).
+* Kazakh text: read it once yourself, especially the technical terms such as «санамалау комбинаторикасы» and «себет логикасы», and compare them with what your university uses.
+* Texts and JavaScript: the HTML contains only translation keys, so pages are almost empty with JavaScript off.
+* Upload: put the contents of `site/` directly into `htdocs`, because the 404 page uses root paths.
+
+[... 12 files omitted: site.zip with site/.htaccess, 404.html, about.html, AGENTS.md, contact.html, index.html, plans.html, portfolio.html, README.md, css/style.css, js/i18n.js, js/main.js, as committed unchanged in eabb0a4]
 ```
 
 ### My evaluation
 
 <!-- Write below this line -->
+
+Mostly good. All 12 files came, the texts are only in js/i18n.js with kk:, ru:, en: objects, the HTML has only data-i18n keys, the buttons are ҚАЗ / РУС / ENG like in AC-02, and the form has the 500 character limit for the message. It used only my facts: no invented projects or awards, the Django project is called a team project and only my part (cart, catalog view, login page) is described. The privacy text says that my e-mail is visible in the code because of mailto. I committed it without any changes in eabb0a4, and tests/check_tsis.py shows W1-W6 PASS for site/.
+
+Problems: it did not test it in a browser, so I still have to test everything myself (§7). Without JavaScript the pages are almost empty, this is the minus of my design decision 1, I keep it as a known limitation. The GitHub link goes to my profile, not to the repository. The Kazakh terms like "санамалау комбинаторикасы" and "себет логикасы" I need to check myself. Its note about RFMSh in FR-02 is not right anymore: my FR-02 already says NSPM.
 
 ---
 
