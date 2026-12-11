@@ -116,7 +116,7 @@ is optional: a question you asked me, and the answer, if any.
 | Checkpoint | Date | Commit | Questions asked | What changed |
 | --- | --- | --- | --- | --- |
 | CP1 Requirements | 2026-12-11 | e0c8793 | none | Wrote baseline, 9 FR, 7 NFR, 7 user stories with 8 criteria, backlog for 2 iterations, content list and privacy decisions |
-| CP2 Design | 2026-12-11 | | none | Sitemap, desktop and mobile wireframes, use-case and component diagrams in PlantUML, architecture with language switching, 2 design decisions with trade-offs |
+| CP2 Design | 2026-12-11 | 80df25c | none | Sitemap, desktop and mobile wireframes, use-case and component diagrams in PlantUML, architecture with language switching, 2 design decisions with trade-offs |
 | CP3 Prototype | | | | |
 | CP4 Quality | | | | |
 | CP5 Launch | | | | |
