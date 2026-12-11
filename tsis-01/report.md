@@ -173,6 +173,7 @@ language version exists (`n/a` for an image without text).
 | Copyright | I could want to put CS2 or anime pictures, the AI could take a template or icons with unclear licence | No game or anime images, only my texts, my own SVG icons and system fonts, all reused stuff is in §4.5 |
 | False claims | AI can add projects, awards or skills I don't have, or say I did the whole team project alone | Gave the AI only my real facts, wrote clearly which part of the team project is mine, read every sentence in all 3 languages and deleted anything that is not true |
 | Bias in generated text | AI text can be too "perfect" or exaggerated, the monitoring topic can sound one-sided, the translation can change the meaning | Rewrote texts in a simple normal tone, wrote that monitoring has privacy questions too, compared kk/ru/en sentence by sentence |
+| Account security | Someone can hack my InfinityFree, GitHub or mail and change the site | Different strong passwords on GitHub and mail, no passwords in the repo, code is saved in Git |
 
 ### 3.4 Contact method
 
@@ -376,6 +377,7 @@ The tool, what it checked, and its real output or score.
 | Tool | What it checked | Result |
 | --- | --- | --- |
 | Lighthouse (Chrome DevTools) | Home page on the live site (it ran on the http:// URL because InfinityFree redirected ?i=1 to ?i=2) | Performance 100, Accessibility 100, Best Practices 78, SEO 90 (evidence/lighthouse-home.png) |
+| Lighthouse (Chrome DevTools), after the HTTPS fix | Home page on https://nurali-myrzaly.infinityfree.io/index.html (InfinityFree added ?i=1) | Performance 99, Accessibility 100, Best Practices 100, SEO 90 (evidence/lighthouse-https.png) |
 | W3C Nu Html Checker, file upload (by URI was blocked by InfinityFree: 500 Server closed connection) | site/index.html and site/contact.html | 0 errors; warnings "Empty heading": 1 in index.html, 3 in contact.html, because the texts are put by JavaScript (evidence/w3c-index.png, w3c-contact.png) |
 | Console script (written with AI help, run by me) | 71 checks on the live site: links, 375 px layout, menu, alt, labels, UTF-8, 3 languages on 6 pages, remembered language, breakpoints, form errors, 404, HTTPS, Kazakh letters | Chrome 158: 71 PASS, 0 FAIL; Edge 158: 71 PASS, 0 FAIL |
 | tests/check_tsis.py | files of site/: W1-W6 | W1-W6 PASS |
@@ -513,3 +515,13 @@ Use the same IDs as `known_fails` in `submission.yml`. Write `none` if the run i
      lang/kk.json, ru.json and en.json made ..." -->
 
 <!-- Write your reflection below this line -->
+
+My first prompt gave Claude Sonnet 5.5 my requirements, the design and only real facts about me. In one answer it built six pages, i18n.js and main.js. A lot was already good: all texts were only in i18n.js, the ҚАЗ / РУС / ENG switch was there, the message was limited to 500 characters, and no projects were invented. Other things were weak: pages were empty without JavaScript, the GitHub link led to my profile instead of the project repository (my prompt gave only that link), the HTTPS redirect was commented out, and the course texts sounded like a catalogue. I committed this output unchanged (eabb0a4), so there is an honest starting point to compare later changes with.
+
+The most useful problem appeared on the live site. In T-13, http:// showed "Not secure". I debugged it with AI and added a redirect to .htaccess. Testing it was harder than writing it: curl did not work because InfinityFree blocks non-browser tools, and the W3C validator could not open my URL, so I uploaded the files instead. Then I found that .htaccess was not on the hosting at all, and File Manager had hidden this from me. The first "redirect" I saw was probably Chrome itself. T-16 showed the problem: my 404 page stopped working (70 PASS, 1 FAIL). After I uploaded the file again, Network showed a 302 and all 71 checks passed. I learned to test the live site and check what is really on the server.
+
+I ran a console script with 71 checks on the live site in Chrome and Edge, and ran it again after the refactoring and the review fixes. By hand I checked keyboard focus, the skip link, the mailto form in Outlook, the Kazakh letters and all three languages. Lighthouse on the home page first gave 100/100/78/90 on http; on https it gave 99/100/100/90, so the 78 was really because of http. W3C showed 0 errors on the two pages I uploaded, only empty-heading warnings. A friend tried the site on his phone: it worked, but he said there was too little text. The AI review gave 20 findings. I accepted four, corrected one and rejected two. For example, I rejected choosing the first language from the browser settings: I want every new visitor to start in English, and they can change it with one click, which the site remembers.
+
+Some limitations remain. There is still too little text (my friend and review findings 8 and 9). Without JavaScript the pages are empty, which is the price of my first design decision. The redirect is 302, not 301. The tab order at 768 px and wider (finding 3) is not fixed, and error messages are not live regions (finding 7). InfinityFree also adds its own limits: bot protection and a free subdomain.
+
+Next I will add more real text about me, give the plans page more details, link GitHub straight to the project repository and switch to 301. About working with AI, I learned to give it the full context, including requirements and files. It does not test the live site for me, so I have to check every claim. Separate commits also help, because each fix gets its own hash.
