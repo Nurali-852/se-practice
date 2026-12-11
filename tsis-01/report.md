@@ -118,7 +118,7 @@ is optional: a question you asked me, and the answer, if any.
 | CP1 Requirements | 2026-12-11 | e0c8793 | none | Wrote baseline, 9 FR, 7 NFR, 7 user stories with 8 criteria, backlog for 2 iterations, content list and privacy decisions |
 | CP2 Design | 2026-12-11 | 80df25c | none | Sitemap, desktop and mobile wireframes, use-case and component diagrams in PlantUML, architecture with language switching, 2 design decisions with trade-offs |
 | CP3 Prototype | 2026-12-11 | 69f9586 | none | First AI output committed unchanged (eabb0a4), the prompt in §5.1, site uploaded to https://nurali-myrzaly.infinityfree.io. Risks I see: pages are almost empty without JavaScript, GitHub link goes to my profile not the repo, Kazakh terms still need my check, http:// is not redirected to https:// |
-| CP4 Quality | | | | |
+| CP4 Quality | 2026-12-11 | 29372d7 | none | Translations table, 17 executed tests (T-13 FAIL then fixed, T-15 PASS), Lighthouse, W3C, console script in Chrome and Edge, user test with a friend, debugging of http redirect (733452d), refactoring of main.js (9f7c451), review fixes (0900f5b), 404 regression fixed (29372d7), Exchanges 4-6 |
 | CP5 Launch | | | | |
 
 ---
@@ -365,6 +365,9 @@ accessibility, browser compatibility, error handling, deployed-site: all nine at
 | T-12 | error handling | Open a page that does not exist (/no-such-page-....html) | My 404 page with status 404 | Status 404 and my 404.html, its title is translated in kk, ru, en | PASS | Chrome 158, live site |
 | T-13 | deployed-site | Open https:// and http:// versions of the live site | https with a valid certificate, http goes to https | https works with the lock, but http:// shows Not secure and stays on http, no redirect | FAIL | Chrome 158, live site |
 | T-14 | deployed-site | Open the live site in Kazakh and look for ә ғ қ ң ө ұ ү һ і | All letters shown correctly in UTF-8 | ә ғ қ ң ө ұ ү і shown correctly, characterSet UTF-8; һ is not used in my texts | PASS | Chrome 158, live site |
+| T-15 | deployed-site | Re-test of T-13 after the fix: open http://nurali-myrzaly.infinityfree.io/plans.html with DevTools Network and Preserve log | Server answers 302 and the page opens on https | plans.html 302, then plans.html 200 on https, lock in the address bar (evidence/t13-redirect-302.png). curl could not check it: InfinityFree closes the connection for non-browser clients | PASS | Chrome 158, live site |
+| T-16 | error handling | Run the console script after uploading the review fixes, then open /no-such-page.html | My 404 page with status 404 | First run: 70 PASS 1 FAIL, status 404 but the InfinityFree 404 page, because .htaccess was missing in htdocs. After uploading .htaccess again: my 404 page, 71 PASS | PASS | Chrome 158, live site |
+| T-17 | browser compatibility | After the refactoring of main.js: Ctrl+F5 on the live site, check the Console, run the console script | No errors, same 71 checks pass | No red errors in the Console, 71 PASS, 0 FAIL | PASS | Chrome 158, live site |
 
 ### 7.3 Automated checks
 
@@ -413,7 +416,7 @@ With at least one other person. Their role, not their name.
 
 | Area | Status | Evidence |
 | --- | --- | --- |
-| HTTPS | partly | https:// works with the automatic InfinityFree certificate, but http:// is not redirected to https (T-13 FAIL) |
+| HTTPS | done | https:// works with the automatic InfinityFree certificate; http:// was not redirected (T-13 FAIL), fixed in .htaccess with a 302 redirect (733452d, 29372d7), re-test T-15 PASS |
 | Input validation | done (client side) | main.js checks required fields, e-mail format, name max 100 and message max 500, plus maxlength in HTML (T-08 PASS) |
 | Secret handling | no secrets | Static site, no keys or tokens, InfinityFree and GitHub passwords are only in my accounts, never in the repo; check_tsis.py W2 PASS |
 | Authentication (`none`, or the threat model) | none | The site has no private content, so no login is needed |
@@ -430,10 +433,10 @@ What the assistant received, instead of a vague prompt.
 
 | Context | How I gave it |
 | --- | --- |
-| Requirements | |
-| Repository map | |
-| Constraints | |
-| Relevant files | |
+| Requirements | I pasted my FR, NFR, US and AC tables from §2.2–2.3 into the first prompt of each chat (Exchanges 1 and 3), so every later prompt could say "my requirements from the beginning of this chat" |
+| Repository map | In the new chat (Exchange 3) I gave a list of site/ files and what each one does (i18n.js = all texts, main.js = switch, menu, form, .htaccess = 404) |
+| Constraints | Static site on InfinityFree, kk/ru/en in one i18n.js, ҚАЗ / РУС / ENG, message max 500, no private data, free tools, no photo, and "do not invent facts / results" |
+| Relevant files | I attached the 9 site files in the new chat; for debugging I pasted the exact .htaccess and the observed bug from T-13; for refactoring I named js/main.js and the tests I have |
 
 ### 8.2 The agentic review
 
@@ -441,7 +444,12 @@ The prompt you sent the reviewing agent, exactly. It reviews the code against yo
 security, accessibility and maintainability.
 
 ```text
-(paste here)
+Code review. You are a strict reviewer. Review my site (all files attached before) against:
+1) my requirements FR-01..FR-09, NFR-01..NFR-07 and acceptance criteria AC-01..AC-08 from the beginning of this chat,
+2) security (HTTPS, secrets, input validation, external links),
+3) accessibility (labels, focus, contrast, lang attribute, keyboard, screen readers),
+4) maintainability (duplication, separation of content and presentation, naming).
+List numbered findings. For each: file and line or element, which requirement or area it is about, severity (high/medium/low), and a concrete fix. Do not praise, only findings. At least 6 findings.
 ```
 
 ### 8.3 Suggestions and decisions
@@ -450,11 +458,13 @@ At least 3 `accepted`, 1 `corrected` (accepted after you fixed it) and 1 `reject
 
 | # | Suggestion | Decision | Reason | Evidence |
 | --- | --- | --- | --- | --- |
-| 1 | | | | |
-| 2 | | | | |
-| 3 | | | | |
-| 4 | | | | |
-| 5 | | | | |
+| 1 | Finding 1: the HTTPS redirect in .htaccess is commented out (NFR-05) | accepted | It is the same bug as my T-13, http:// showed Not secure | 733452d and 29372d7; T-15: 302 then 200 on https (evidence/t13-redirect-302.png) |
+| 2 | Finding 4: add AddDefaultCharset UTF-8 to .htaccess (T-14, FR-06) | accepted | One line, protects the Kazakh letters if the host sends another charset | 0900f5b; console script: characterSet UTF-8 and Kazakh letters PASS on all pages |
+| 3 | Finding 5: add Options -Indexes, folders can be listed (NFR-04, NFR-05) | accepted | Nobody should see the file list of /js/ and /css/; README.md and AGENTS.md stay because they have no secrets | 0900f5b; https://nurali-myrzaly.infinityfree.io/js/ now gives 403 |
+| 4 | Finding 19: tabindex="-1" on main for the skip link (AC-08, NFR-03) | accepted | Keyboard users go to the content after Skip to content | 0900f5b; I checked by hand: Tab, Enter on Skip to content, next Tab goes into the content |
+| 5 | Finding 12: e-mail has no JS length check, add email: 254 and a new text err.email.long in 3 languages (NFR-05) | corrected | I added email: 254 to FIELD_LIMITS but reused the existing err.email text, so no new key in 3 languages is needed | 0900f5b; console script form checks 71 PASS |
+| 6 | Finding 17: choose the first language from navigator.languages (US-02, US-03) | rejected | My architecture (§4.3) says English by default, and T-03, T-04 already pass | §4.3, T-03, T-04 |
+| 7 | Finding 2: put English text into the HTML or generate HTML with a build script (NFR-03, NFR-07) | rejected | It goes against my design decision 1 (one translations object, §4.4) and needs a build step; I keep "pages are empty without JS" as a known limitation | §4.4, §9.1 |
 
 ---
 

@@ -740,26 +740,108 @@ Problems: my first message was cut by the chat at AC-05, the model did not get t
 
 | | |
 | --- | --- |
-| Phase (planning / implementation / testing / debugging / refactoring / review) | |
-| Tool and model | |
-| Date | |
-| Context given (files, requirements, constraints) | |
+| Phase (planning / implementation / testing / debugging / refactoring / review) | debugging |
+| Tool and model | Claude.ai (free plan, the same new chat as Exchange 3), Claude Sonnet 5.5 |
+| Date | 2026-12-11 |
+| Context given (files, requirements, constraints) | Same new chat as Exchange 3, so it had my FR, NFR, US, AC, the architecture, the repository map, the live URL and the 9 site files, plus the bug from T-13, the Lighthouse result and the current .htaccess |
 
 ### Prompt
 
 ```text
-(paste here)
+Debugging. Bug found in my test T-13: when I open http://nurali-myrzaly.infinityfree.io (without s), Chrome shows "Not secure" and the page stays on http, it is not redirected to https. Lighthouse also ran on the http URL and gave Best Practices 78. The https version works and has a valid certificate. Hosting: InfinityFree free subdomain with the automatic system-wide SSL certificate.
+Current site/.htaccess:
+ErrorDocument 404 /404.html
+
+# Enable after the SSL certificate is installed:
+# RewriteEngine On
+# RewriteCond %{HTTPS} off
+# RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+Find the cause and give the minimal fix for .htaccess that works on InfinityFree without a redirect loop, and tell me exactly how to check the fix on the live site.
 ```
 
 ### Response
 
+Note: the response had its own code blocks; their fences are shown as ~~~ so this markdown file does not break. Nothing else is changed.
+
 ```text
-(paste here)
+Cause
+The HTTPS redirect in your `.htaccess` is commented out (every line starts with `#`), so Apache never redirects `http://` to `https://`. Your certificate is fine, but nothing sends visitors to the secure URL.
+Your Best Practices 78 is very likely the same problem. Lighthouse tests whatever URL you give it, and on `http://` it fails the "Uses HTTPS" audit. Re-run it on the `https://` URL and read the failed audits there.
+Minimal fix
+Replace the whole file with this:
+
+~~~apache
+ErrorDocument 404 /404.html
+
+RewriteEngine On
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !https
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=302]
+~~~
+
+* The two `RewriteCond` lines are joined by AND. The redirect happens only if the request is not HTTPS according to either the server variable or the proxy header. That is what protects against a loop when SSL is handled by a proxy in front of Apache.
+* It uses `R=302` for now. Browsers cache a 301 permanently, so a wrong rule would be hard to undo while testing. After the checks below pass, change `302` to `301`.
+* `REQUEST_URI` keeps the path and the query string, so `?lang=kk` survives the redirect.
+* The file must stay in the web root (`htdocs/`), next to `index.html`.
+
+I can't see InfinityFree's server setup, so I can't promise there is no loop. If a loop happens, the test below shows it right away.
+How to check on the live site
+1. Redirect from http (the bug itself)
+Run this in a terminal (Windows 10+ and macOS/Linux have `curl`):
+
+~~~
+curl -I http://nurali-myrzaly.infinityfree.io/portfolio.html?lang=kk
+~~~
+
+Expected: `HTTP/1.1 302` (later `301`) and `Location: https://nurali-myrzaly.infinityfree.io/portfolio.html?lang=kk`.
+2. No loop on https
+
+~~~
+curl -I https://nurali-myrzaly.infinityfree.io/portfolio.html?lang=kk
+~~~
+
+Expected: `HTTP/1.1 200` with no `Location` header.
+3. In the browser
+
+* Open an Incognito window, press F12 → Network, tick Preserve log, and open `http://nurali-myrzaly.infinityfree.io`.
+* Expected: the first request is 302/301, then a 200 on https. The address bar shows `https://` with no "Not secure" label.
+* If you see `ERR_TOO_MANY_REDIRECTS`, you have a loop. Go to the fallback below.
+
+4. Other paths
+
+* `http://nurali-myrzaly.infinityfree.io/no-such-page` should redirect to https and then show your 404 page with status 404.
+* `http://nurali-myrzaly.infinityfree.io/css/style.css` should redirect too.
+
+5. Mixed content
+On the https page, check the Console for mixed-content warnings. Your code uses only relative links and https GitHub links, so there should be none.
+6. Lighthouse again
+Run it on `https://nurali-myrzaly.infinityfree.io/` (mobile, Incognito). Compare Best Practices before and after, and write down any audit that still fails.
+7. Switch to 301
+When steps 1–5 pass, change `R=302` to `R=301`, upload, and repeat steps 1 and 3.
+Fallback if there is a loop
+Remove the rewrite rules, keep only `ErrorDocument 404 /404.html`, and add this at the top of `js/main.js`:
+
+~~~js
+if (location.protocol === 'http:' && location.hostname !== 'localhost') {
+  location.replace('https://' + location.host + location.pathname + location.search + location.hash);
+}
+~~~
+
+This works only after the page has loaded, so it is weaker than a server redirect. Say so in your report.
+For the report
+
+* Bug: `http://` stayed on http and showed "Not secure" (T-13).
+* Cause: the redirect block in `.htaccess` was commented out.
+* Fix: the rule above.
+* Re-test: the curl output from steps 1 and 2, a screenshot of the Network tab, and the new Lighthouse Best Practices score. Include the actual numbers you observe.
 ```
 
 ### My evaluation
 
 <!-- Write below this line -->
+
+Correct cause: the redirect in .htaccess was commented out. I used the fix exactly (R=302) and committed it in 733452d. The curl checks did not work: curl got "Empty reply from server" and "server closed abruptly", because InfinityFree blocks programs that are not a browser (same as the W3C validator). In the browser http:// opened as https://, but later I found that .htaccess was not on the hosting at all, File Manager did not show it, so that first time it was probably Chrome that upgraded to https by itself. After I uploaded .htaccess again (29372d7) the Network tab shows plans.html 302 and then 200 on https (evidence/t13-redirect-302.png), so the server redirect really works now (T-15). The same missing file also broke my 404 page (the script showed 70 PASS 1 FAIL, T-16), after re-upload it is 71 PASS. I kept 302 and did not switch to 301 yet, I noted it as a limitation.
 
 ---
 
@@ -767,26 +849,222 @@ Problems: my first message was cut by the chat at AC-05, the model did not get t
 
 | | |
 | --- | --- |
-| Phase (planning / implementation / testing / debugging / refactoring / review) | |
-| Tool and model | |
-| Date | |
-| Context given (files, requirements, constraints) | |
+| Phase (planning / implementation / testing / debugging / refactoring / review) | refactoring |
+| Tool and model | Claude.ai (free plan, the same new chat as Exchange 3), Claude Sonnet 5.5 |
+| Date | 2026-12-11 |
+| Context given (files, requirements, constraints) | Same new chat as Exchange 3, so it had my FR, NFR, US, AC, the architecture, the repository map, the live URL and the 9 site files, plus the request to keep the behaviour and the tests I have |
 
 ### Prompt
 
 ```text
-(paste here)
+Refactoring. Look at js/main.js (attached before). Suggest a small refactoring for maintainability WITHOUT changing behaviour: better names, less duplication, clearer structure. Keep all texts in js/i18n.js. Give the full new main.js, explain every change in a short list, and tell me which of my tests (language switch, remembered language, mobile menu, form validation) I must re-run after it.
 ```
 
 ### Response
 
+Note: the response had its own code blocks; their fences are shown as ~~~ so this markdown file does not break. Nothing else is changed.
+
 ```text
-(paste here)
+## New `js/main.js`
+
+~~~js
+(function () {
+  'use strict';
+
+  const STORAGE_KEY = 'lang';
+  const DEFAULT_LANG = 'en';
+  const FIELD_LIMITS = { name: 100, message: 500 };
+  const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  const supportedLangs = Object.keys(I18N);
+  const pageId = document.body.dataset.page;
+  const urlParams = new URLSearchParams(location.search);
+  let currentLang = DEFAULT_LANG;
+
+  const isSupported = (code) => supportedLangs.includes(code);
+  const t = (key) => I18N[currentLang][key];
+
+  /* ---------- Saved language ---------- */
+
+  function readSavedLang() {
+    try { return localStorage.getItem(STORAGE_KEY); } catch (e) { return null; }
+  }
+
+  function saveLang(code) {
+    try { localStorage.setItem(STORAGE_KEY, code); } catch (e) { /* storage blocked */ }
+  }
+
+  /* ---------- Language switching ---------- */
+
+  function setLanguage(code) {
+    currentLang = code;
+    document.documentElement.lang = code;
+    document.title = t('title.' + pageId);
+    document.querySelector('meta[name="description"]').content = t('desc.' + pageId);
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    document.querySelectorAll('[data-i18n-label]').forEach((el) => {
+      el.setAttribute('aria-label', t(el.dataset.i18nLabel));
+    });
+    document.querySelectorAll('#lang button').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.value === code));
+    });
+  }
+
+  function updateUrlLang(code) {
+    if (!urlParams.has('lang')) return;
+    urlParams.set('lang', code);
+    history.replaceState(null, '', '?' + urlParams + location.hash);
+  }
+
+  function createLanguageButtons() {
+    const container = document.getElementById('lang');
+    supportedLangs.forEach((code) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.value = code;
+      button.lang = code;
+      button.textContent = I18N[code].label;
+      button.addEventListener('click', () => {
+        setLanguage(code);
+        saveLang(code);
+        updateUrlLang(code);
+      });
+      container.append(button);
+    });
+  }
+
+  function initLanguage() {
+    createLanguageButtons();
+    const urlLang = urlParams.get('lang');
+    if (isSupported(urlLang)) saveLang(urlLang);
+    setLanguage([urlLang, readSavedLang()].find(isSupported) || DEFAULT_LANG);
+  }
+
+  /* ---------- Mobile menu ---------- */
+
+  function initMenu() {
+    const button = document.getElementById('menu-btn');
+    const menu = document.getElementById('menu');
+
+    function setOpen(open) {
+      menu.classList.toggle('open', open);
+      button.setAttribute('aria-expanded', String(open));
+    }
+
+    button.addEventListener('click', () => setOpen(!menu.classList.contains('open')));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && menu.classList.contains('open')) {
+        setOpen(false);
+        button.focus();
+      }
+    });
+  }
+
+  /* ---------- Contact form ---------- */
+
+  // Shows a translated message in an element. The key stays in data-i18n,
+  // so the message is re-translated when the language is switched.
+  function showMessage(el, key) {
+    if (key) el.dataset.i18n = key; else delete el.dataset.i18n;
+    el.textContent = key ? t(key) : '';
+  }
+
+  function getErrorKey(field) {
+    const value = field.value.trim();
+    if (!value) return 'err.required';
+    if (field.id === 'email' && !EMAIL_PATTERN.test(value)) return 'err.email';
+    if (value.length > FIELD_LIMITS[field.id]) return 'err.' + field.id;
+    return '';
+  }
+
+  function buildMailtoUrl(to, name, email, message) {
+    const subject = encodeURIComponent(t('mail.subject') + ' ' + name);
+    const body = encodeURIComponent(message + '\n\n' + name + '\n' + email);
+    return to + '?subject=' + subject + '&body=' + body;
+  }
+
+  function initContactForm() {
+    const form = document.getElementById('contact');
+    if (!form) return; // this page has no form
+
+    const fields = ['name', 'email', 'message'].map((id) => document.getElementById(id));
+    const statusEl = document.getElementById('status');
+
+    // Validates every field, shows the errors, returns the first invalid field.
+    function validateFields() {
+      let firstInvalid = null;
+      fields.forEach((field) => {
+        const key = getErrorKey(field);
+        showMessage(document.getElementById(field.id + '-err'), key);
+        field.setAttribute('aria-invalid', String(Boolean(key)));
+        if (key && !firstInvalid) firstInvalid = field;
+      });
+      return firstInvalid;
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const firstInvalid = validateFields();
+      if (firstInvalid) {
+        showMessage(statusEl, '');
+        firstInvalid.focus();
+        return;
+      }
+      const [name, email, message] = fields.map((field) => field.value.trim());
+      const to = document.getElementById('mail').getAttribute('href');
+      showMessage(statusEl, 'form.opened');
+      location.href = buildMailtoUrl(to, name, email, message);
+    });
+  }
+
+  /* ---------- Start ---------- */
+
+  initLanguage();
+  initMenu();
+  initContactForm();
+})();
+~~~
+
+## What changed
+
+1. **Everything is wrapped in a function** `(function () { ... })();`, so `lang`, `page`, `form` and the others are no longer global variables and cannot clash with `I18N` from `i18n.js`. I also added `'use strict'`. The old code had no undeclared variables, so nothing changes.
+2. **Magic values became named constants:** `STORAGE_KEY`, `DEFAULT_LANG`, `FIELD_LIMITS` and `EMAIL_PATTERN`. The values are the same as before.
+3. **Better names:**
+   - `LANGS` is now `supportedLangs`.
+   - `page` is now `pageId`.
+   - `lang` is now `currentLang`.
+   - `load`/`save` are now `readSavedLang`/`saveLang`.
+   - `apply` is now `setLanguage`.
+   - `show` is now `showMessage`.
+   - `errorKey` is now `getErrorKey`.
+   - `firstBad` is now `firstInvalid`.
+   - `status` is now `statusEl`.
+4. **Less repetition:** the new `t(key)` helper replaces the repeated `I18N[lang][key]`, and `isSupported(code)` replaces the repeated `LANGS.includes(...)`.
+5. **One function per job:** the long top-level script was split into `initLanguage`, `initMenu` and `initContactForm`. The old inline click handler was split into `createLanguageButtons` and `updateUrlLang`, and the submit handler into `validateFields` and `buildMailtoUrl`. The start of the file now shows the order at a glance: language, menu, form.
+6. **Same order of execution as before:** the buttons are created first, then the `?lang=` value is saved, then the language is applied. This order matters, because `setLanguage` sets `aria-pressed` on buttons that must already exist.
+7. **Left unchanged on purpose:** the e-mail field has no length check in code (only `maxlength="254"` in the HTML), exactly as in the old version. If you want a check there, that is a behaviour change, so do it as a separate step. All texts stay in `js/i18n.js`, and no HTML or CSS file needs to change.
+
+## Tests to re-run (numbers from my test plan)
+
+After uploading, press **Ctrl+F5** or turn on "Disable cache" in DevTools, because the browser may keep the old `main.js`.
+
+- **Language switch: T-03** on all three languages. Check `<html lang>`, the tab title and `aria-pressed`.
+- **Remembered language: T-04**, including the `?lang=kk` case and the clean-state check (English by default). The `?lang=` handling was moved into two functions, so test it carefully.
+- **Mobile menu: T-05 and T-10 step 3.** Test the ☰ button, `aria-expanded`, and Esc closing the menu and returning focus.
+- **Form validation: T-08**, including the language switch while errors are shown. This checks that `showMessage` still keeps the `data-i18n` key.
+- **Valid form: T-09.** You did not list it, but `buildMailtoUrl` was extracted, so check the subject, the body and the Kazakh letters again.
+- **404 page: T-12.** `initContactForm` now returns early when the page has no form, so this checks that the 404 page still works.
+
+Also open all 6 pages once with the Console open and confirm there are no red errors, then repeat T-03 and T-08 in a second browser (T-11). Write in your report that the refactoring was behaviour-preserving and the tests above were re-run, with the results you observed.
 ```
 
 ### My evaluation
 
 <!-- Write below this line -->
+
+Good refactoring: it wrapped main.js in a function with 'use strict', made named constants (STORAGE_KEY, DEFAULT_LANG, FIELD_LIMITS, EMAIL_PATTERN), gave better names (apply to setLanguage, show to showMessage) and split the code into initLanguage, initMenu and initContactForm. I took the new main.js without my own changes and committed it in 9f7c451. To check that the behaviour did not change I uploaded it, pressed Ctrl+F5 and ran my console script again on the live site: 71 PASS, 0 FAIL in Chrome, no red errors in the Console (T-17). It honestly said that the e-mail has no JS length check, this came back in the review as finding 12.
 
 ---
 
@@ -794,23 +1072,139 @@ Problems: my first message was cut by the chat at AC-05, the model did not get t
 
 | | |
 | --- | --- |
-| Phase (planning / implementation / testing / debugging / refactoring / review) | |
-| Tool and model | |
-| Date | |
-| Context given (files, requirements, constraints) | |
+| Phase (planning / implementation / testing / debugging / refactoring / review) | review |
+| Tool and model | Claude.ai (free plan, the same new chat as Exchange 3), Claude Sonnet 5.5 |
+| Date | 2026-12-11 |
+| Context given (files, requirements, constraints) | Same new chat as Exchange 3, so it had my FR, NFR, US, AC, the architecture, the repository map, the live URL and the 9 site files, plus my four review areas: requirements, security, accessibility, maintainability |
 
 ### Prompt
 
 ```text
-(paste here)
+Code review. You are a strict reviewer. Review my site (all files attached before) against:
+1) my requirements FR-01..FR-09, NFR-01..NFR-07 and acceptance criteria AC-01..AC-08 from the beginning of this chat,
+2) security (HTTPS, secrets, input validation, external links),
+3) accessibility (labels, focus, contrast, lang attribute, keyboard, screen readers),
+4) maintainability (duplication, separation of content and presentation, naming).
+List numbered findings. For each: file and line or element, which requirement or area it is about, severity (high/medium/low), and a concrete fix. Do not praise, only findings. At least 6 findings.
 ```
 
 ### Response
 
 ```text
-(paste here)
+# Code review: findings
+
+Sorted by severity. The HTML files are single-line, so I name the element or selector instead of a line number. I could not review `tests/check_tsis.py`, `.htaccess` behaviour on the server, `README.md` or `AGENTS.md`, because I have not seen their contents or the live response headers.
+
+## High
+
+**1. `.htaccess`: the HTTPS redirect is commented out.**
+- **Area:** NFR-05 (security).
+- **Problem:** `http://` stays on http and Chrome shows "Not secure".
+- **Fix:** Use the rule from my previous answer, with `RewriteCond %{HTTPS} !=on` and the `X-Forwarded-Proto` condition. Test it with `curl -I` for 302 first, then 301. Add `Strict-Transport-Security` only after the redirect works.
+
+## Medium
+
+**2. All HTML files: every `data-i18n` element is empty in the source.**
+- **Elements:** the nav links, the logo's `.sr` text, `<h1>`, `<p>` and the skip link.
+- **Area:** NFR-03, NFR-06, NFR-07, FR-01..FR-05.
+- **Problem:** If `i18n.js` or `main.js` fails to load, or JS is disabled, the page has no text and no usable navigation. Before the script runs, the page also renders empty and then fills in, which hurts LCP and CLS and makes the W3C validator report empty-heading warnings. Search engines see only the static `<title>` and description (English).
+- **Fix:** Put the English text into the HTML as a fallback. To keep texts in one file, generate the HTML from `I18N.en` with a small Python build script, or add a test that checks the HTML fallbacks equal `I18N.en`. Add a `<noscript>` line as well.
+
+**3. `css/style.css`: `nav { order: 1 }` and `.lang { order: 2 }` in the 768 px media query.**
+- **Area:** NFR-03 and AC-08 (WCAG 2.4.3, 1.3.2).
+- **Problem:** The DOM order is logo, language buttons, ☰, nav. Visually, at 768 px and above, the nav comes before the language buttons. Tab goes through the language buttons first, so the order does not match the screen.
+- **Fix:** Remove the `order` rules and place the language switch after the nav in the layout using margins. Or reorder the DOM so the nav comes before the language buttons, and handle the mobile layout with `order` only where DOM and visual order still agree.
+
+**4. `.htaccess`: no charset set.**
+- **Area:** deployed Kazakh letters (T-14), FR-06.
+- **Problem:** The HTTP `Content-Type` header overrides `<meta charset>`. If the host sends no charset or a different one, `i18n.js` (loaded without a charset) can show ә ғ қ ң ө ұ ү һ і as garbage.
+- **Fix:** Add `AddDefaultCharset UTF-8` to `.htaccess`, then check the `Content-Type` header of `index.html` and `js/i18n.js` in the Network tab.
+
+**5. Repository and `site/` folder: `README.md`, `AGENTS.md` and `tests/` are not part of what I could check.**
+- **Area:** NFR-04, NFR-05 (no secrets or personal data in `site/`).
+- **Problem:** If the contents of `site/` are uploaded as they are, `README.md` and `AGENTS.md` become public at `/README.md` and `/AGENTS.md`. Directory listing of `/css/` and `/js/` may also be open.
+- **Fix:** Upload only the HTML, `css/`, `js/` and `.htaccess`. Open the two URLs on the live site and expect 404. Add `Options -Indexes` to `.htaccess`. Grep both documents for keys, ID numbers and names.
+
+**6. `main.js`, `buildMailtoUrl` (submit handler): the mailto URL can get very long.**
+- **Area:** FR-07, AC-07.
+- **Problem:** A 500-character Cyrillic or Kazakh message becomes about 3000 characters after `encodeURIComponent`, because each letter turns into `%XX%XX`. Some mail clients and Windows handlers truncate or reject long mailto URLs. If no mail client is set, nothing happens and the status text still says the mail app should open.
+- **Fix:** Test T-09 with exactly 500 Kazakh characters. If it breaks, add a fallback line in the status text and in the privacy text ("if nothing opened, write to the address above"), or a "copy message" button.
+
+**7. `contact.html`: the `.error` paragraphs and the form status.**
+- **Area:** AC-06, AC-08, NFR-03.
+- **Problem:** Only the first invalid field receives focus, and its error is read through `aria-describedby`. The errors of the other fields are not announced to screen-reader users, because the `<p class="error">` elements are not live regions.
+- **Fix:** Add `role="alert"` (or `aria-live="polite"`) to the `.error` paragraphs, or show one summary message such as "3 fields need fixing" in the existing `role="status"` element.
+
+**8. `plans.html`, `plans.*` in `i18n.js`: the content is much thinner than FR-05.**
+- **Area:** FR-05.
+- **Problem:** FR-05 says the page describes how a centralized city monitoring system works and how it could be done in Kazakhstan. The page has three short sentences that only say you want to learn this. It does not describe how it works or how it could be done.
+- **Fix:** Add 3–5 sentences per language: what such a system collects, how data flows (sensors, cameras, data centre, dashboards), and what Kazakhstan would need (infrastructure, legal rules, privacy). Keep the privacy sentence.
+
+## Low
+
+**9. `i18n.js`: `c1` and `c2` (all three languages).**
+- **Area:** FR-03, US-05.
+- **Problem:** FR-03 asks for "a short text what I learned there". The texts describe the course in general, in the style of a catalogue. The Russian text starts with "Такой курс", which sounds unnatural.
+- **Fix:** Rewrite as first-person statements, for example "I learned to count arrangements with generating functions", and change "Такой курс" to "Этот курс" or a first-person phrase.
+
+**10. `style.css`, `body` grid background versus text outside `section` cards.**
+- **Area:** NFR-03 (contrast 4.5:1).
+- **Problem:** The `<h1>`, intro `<p>` and link list on Contact, and the `<h1>` on About, Portfolio and Plans, sit directly on the grid lines. Lighthouse/axe cannot compute contrast over background images and lists these as "needs review".
+- **Fix:** Put that content inside a card (`section` or a wrapper with solid `--card` background) or remove the grid behind text.
+
+**11. All HTML files: no Content-Security-Policy or other security headers.**
+- **Area:** NFR-05.
+- **Problem:** The site uses only its own scripts and no inline script, so a strict policy is possible.
+- **Fix:** Try `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">`, or the same as a header in `.htaccess`. Then open all pages with the Console open. The hosting provider may inject its own scripts, which a strict policy could block, so test before keeping it.
+
+**12. `main.js`, `FIELD_LIMITS` / `getErrorKey`: no JS length check for the e-mail field.**
+- **Area:** NFR-05 ("form fields are checked and have max length").
+- **Problem:** Only the HTML attribute `maxlength="254"` limits the e-mail. Name and message are also checked in JS.
+- **Fix:** Add `email: 254` to the limits and an `err.email.long` text in all three languages, or reuse `err.email`.
+
+**13. External links (`target="_blank"`) in the footer of all pages, `portfolio.html` and `contact.html`.**
+- **Area:** NFR-03, AC-05.
+- **Problem:** The links open a new tab without warning. AC-05 requires the new tab, but a keyboard or screen-reader user is not told.
+- **Fix:** Add a visually hidden `.sr` text from `i18n.js` ("opens in a new tab") inside each external link, so the translations stay in one file.
+
+**14. All pages, `<head>`: `hreflang` links are relative, there is no `x-default` and no canonical link; `404.html` has no `noindex`.**
+- **Area:** SEO and Lighthouse SEO score.
+- **Problem:** Search engines expect absolute URLs in `hreflang`. The 404 page can get indexed.
+- **Fix:** Use full `https://nurali-myrzaly.infinityfree.io/...` URLs, add an `x-default` entry, add a canonical link, and add `<meta name="robots" content="noindex">` to `404.html`.
+
+**15. HTML structure: header, footer and logo SVG are copied into 6 files, and `aria-current` is set by hand in each file.**
+- **Area:** maintainability, NFR-07.
+- **Problem:** A change to the menu means editing 6 files, and `404.html` already differs (absolute paths). The GitHub URL appears in 8 places. "GitHub", "© 2026" and the e-mail address are hardcoded in HTML, outside `i18n.js`.
+- **Fix:** Set `aria-current` in `main.js` from `data-page`. Move the repeated parts into one template used by the build script from finding 2. Keep the GitHub URL and e-mail in one place (the build script or `main.js` constants).
+
+**16. `i18n.js`: duplicated and inconsistently named keys.**
+- **Area:** maintainability, NFR-07.
+- **Problem:** Each `desc.*` repeats a sentence already stored under another key (6 pages × 3 languages). The suffix `— Нурали Мырзалы` is repeated 18 times. Key names mix styles (`about.cs`, `c1`, `proj.1`, `404.h`, `title.home` next to `nav.home`).
+- **Fix:** Build the title in JS as page heading + `' — ' + t('name')`. Reuse the existing intro keys for the descriptions, or keep only distinct ones. Choose one pattern such as `page.section.item` and rename the keys in all three objects.
+
+**17. `main.js`, language start-up (`apply([fromUrl, load()]...|| 'en')`).**
+- **Area:** US-02, US-03.
+- **Problem:** A first-time visitor whose browser is in Kazakh or Russian still sees English first.
+- **Fix:** Add `navigator.languages` as the next fallback before `'en'`. This changes behaviour, so retest T-03 and T-04, and update the architecture text in your report.
+
+**18. `.htaccess`: no caching or compression rules.**
+- **Area:** NFR-06.
+- **Problem:** Lighthouse may report cache policy and text compression audits for the CSS and JS files.
+- **Fix:** Add `mod_expires` and `mod_deflate` blocks wrapped in `<IfModule ...>` so the file does not break if a module is missing. Check the result with the Network tab. Do not claim a score gain without measuring it.
+
+**19. `<main id="main">` in all pages: the skip-link target has no `tabindex="-1"`.**
+- **Area:** AC-08, NFR-03.
+- **Problem:** In some browsers, focus does not move into `main` after using the skip link, so the next Tab starts from the top again.
+- **Fix:** Add `tabindex="-1"` to `<main id="main">`. `:focus-visible` will not show an outline on it for mouse clicks.
+
+**20. All pages: inline `<svg>` logo with `focusable="false"` (validator check).**
+- **Area:** NFR-07 (0 errors).
+- **Problem:** I cannot confirm that the W3C validator accepts this attribute on `<svg>` in HTML. If it reports it, the requirement fails.
+- **Fix:** Run the validator on all 6 live pages. If `focusable` is reported, remove it, since `aria-hidden="true"` already hides the SVG from screen readers.
 ```
 
 ### My evaluation
 
 <!-- Write below this line -->
+
+Useful review with 20 findings, I checked the important ones myself before acting. Accepted: 1 (HTTPS redirect, fixed in 733452d), 4 (AddDefaultCharset UTF-8), 5 partly (Options -Indexes, now /js/ gives 403; README and AGENTS stay because they have no secrets) and 19 (tabindex="-1" on main, after the skip link Tab goes to the content), all in 0900f5b. Corrected: 12, I added email: 254 to FIELD_LIMITS but reused the existing err.email text instead of a new key in 3 languages. Rejected: 17 (language from browser settings) because my architecture says English by default, and 2 (English text in HTML or a build script) because it goes against my design decision 1. Some findings I did not do because of time: 3 (tab order at 768+), 7 (live regions), 8 and 9 (more text, my friend also said this), they go to next improvements. After the fixes the script shows 71 PASS on the live site.
