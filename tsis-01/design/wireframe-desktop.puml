@@ -1,0 +1,15 @@
+@startsalt
+title Desktop: Home page
+{+
+  { <b>LOGO | Home | About | Portfolio | Plans | Contact | . | [ҚАЗ] | [РУС] | [ENG] }
+  ==
+  {
+    <b>Nurali
+    Information Systems, KBTU
+    Short introduction text
+    { [About me] | [Portfolio] | [Plans] | [Contact] }
+  }
+  ==
+  { Footer: © 2026 Nurali | [GitHub] }
+}
+@endsalt

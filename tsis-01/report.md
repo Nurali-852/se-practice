@@ -116,7 +116,7 @@ is optional: a question you asked me, and the answer, if any.
 | Checkpoint | Date | Commit | Questions asked | What changed |
 | --- | --- | --- | --- | --- |
 | CP1 Requirements | 2026-12-11 | e0c8793 | none | Wrote baseline, 9 FR, 7 NFR, 7 user stories with 8 criteria, backlog for 2 iterations, content list and privacy decisions |
-| CP2 Design | | | | |
+| CP2 Design | 2026-12-11 | | none | Sitemap, desktop and mobile wireframes, use-case and component diagrams in PlantUML, architecture with language switching, 2 design decisions with trade-offs |
 | CP3 Prototype | | | | |
 | CP4 Quality | | | | |
 | CP5 Launch | | | | |
@@ -133,7 +133,7 @@ language version exists (`n/a` for an image without text).
 | Item | kk | ru | en | Source and owner | Licence or permission |
 | --- | --- | --- | --- | --- | --- |
 | Home: name, major, short intro | yes | yes | yes | Written by me, owner me, AI helped with draft and I checked it | My own content |
-| About: KBTU, RFMSh Almaty 2023, hobbies | yes | yes | yes | Written by me, owner me | My own content |
+| About: KBTU, NSPM Almaty 2023, hobbies | yes | yes | yes | Written by me, owner me | My own content |
 | Portfolio: Enumerative Combinatorics, Deep Learning, achievements | yes | yes | yes | Written by me from my real courses, owner me | My own content |
 | Portfolio: team project Django marketplace (description, my part) | yes | yes | yes | Team project of 2 people from the web development course, I am one of the authors, repository on my GitHub | Only my own part is described; my teammate is not named, only "team project" |
 | Plans: city problems and monitoring system | yes | yes | yes | Written by me, owner me | My own content |
@@ -187,29 +187,40 @@ People can contact me with the form on the Contact page or by the link to my Git
 ### 4.1 Sitemap and wireframes
 
 ```text
-(paste here)
+Home (index.html)
+├── About (about.html)
+├── Portfolio (portfolio.html)
+│   ├── #courses
+│   ├── #projects
+│   └── #achievements
+├── Plans (plans.html)
+└── Contact (contact.html)
+    ├── #form
+    └── #privacy
+
+404 (404.html): not in the menu, links back to Home
 ```
 
 | Wireframe | File in `design/` |
 | --- | --- |
-| Desktop | |
-| Mobile | |
+| Desktop | design/wireframe-desktop.puml (PlantUML salt) |
+| Mobile | design/wireframe-mobile.puml (PlantUML salt, 375 px) |
 
 ### 4.2 Diagrams
 
 | Diagram | Kind | File in `design/` |
 | --- | --- | --- |
-| Behaviour | use-case or sequence | |
-| Structure | component or class | |
+| Behaviour | use-case | design/use-case.puml |
+| Structure | component | design/components.puml |
 
 ### 4.3 Architecture
 
 | | |
 | --- | --- |
-| Page or component structure | |
-| Navigation | |
-| Language switching | |
-| Storage | |
+| Page or component structure | 6 HTML pages (index, about, portfolio, plans, contact, 404), one css/style.css, js/i18n.js with all texts and js/main.js with the logic. Every page has the same header (logo, menu, language switch), main and footer |
+| Navigation | All 5 main pages are in the header, so every page is 1 click away. Below 768 px the menu opens with a button, the language switch stays visible outside the menu. 404 is not in the menu and has a link to Home |
+| Language switching | Elements have data-i18n keys, main.js takes the texts from the I18N object (kk, ru, en) and replaces them on the same page, also sets html lang and the tab title. The choice is saved, on load the saved language is used, otherwise English |
+| Storage | Only the language code in browser localStorage (in try/catch). No server, no database, form data is not saved anywhere, it just opens a mailto link |
 
 ### 4.4 Design decisions
 
@@ -217,8 +228,8 @@ At least two.
 
 | # | Decision | Alternative considered | Trade-off |
 | --- | --- | --- | --- |
-| 1 | | | |
-| 2 | | | |
+| 1 | One translations object js/i18n.js for all 3 languages | Three copies of the site in /kk, /ru, /en folders | Layout is edited only once and the visitor stays on the same page, but translation needs JavaScript, the default text can flash for a moment and search engines may not see all languages |
+| 2 | Multi-page site (6 HTML files) | One page with sections and JavaScript routing | Real URLs, a normal 404 page and simple code, but header and footer are repeated in 6 files and each click reloads the page |
 
 ### 4.5 Reused components
 
@@ -227,7 +238,7 @@ is none.
 
 | Component | Where it is used | Licence |
 | --- | --- | --- |
-| | | |
+| none | — | — |
 
 ---
 

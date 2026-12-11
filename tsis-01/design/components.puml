@@ -1,0 +1,21 @@
+@startuml
+package "Static site (InfinityFree)" {
+  component "HTML pages\nindex, about, portfolio,\nplans, contact, 404" as HTML
+  component "css/style.css" as CSS
+  component "js/i18n.js\ntranslations object" as I18N
+  component "js/main.js\nlanguage switch,\nmobile menu,\nform validation" as MAIN
+}
+
+database "Browser localStorage" as LS
+component "Mail client" as MAIL
+cloud "GitHub repository" as GH
+
+HTML ..> CSS : uses
+HTML ..> I18N : loads
+HTML ..> MAIN : loads
+MAIN --> I18N : reads translations
+MAIN --> HTML : updates texts, lang, title
+MAIN <--> LS : read / save language
+MAIN --> MAIL : mailto
+HTML --> GH : external link
+@enduml

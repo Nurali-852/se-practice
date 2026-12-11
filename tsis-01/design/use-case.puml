@@ -1,0 +1,21 @@
+@startuml
+left to right direction
+actor Visitor
+
+rectangle "Personal website" {
+  usecase "View pages" as UC1
+  usecase "Switch language" as UC2
+  usecase "Read portfolio" as UC3
+  usecase "Send contact message" as UC4
+  usecase "See 404 page" as UC5
+  usecase "Validate form fields" as UC6
+}
+
+Visitor --> UC1
+Visitor --> UC2
+Visitor --> UC3
+Visitor --> UC4
+Visitor --> UC5
+
+UC4 ..> UC6 : <<include>>
+@enduml
