@@ -1,0 +1,17 @@
+@startsalt
+title Mobile (375 px): Home page, menu closed
+{+
+  { <b>LOGO | [ҚАЗ] | [РУС] | [ENG] | [<&menu>] }
+  ==
+  <b>Nurali
+  Information Systems, KBTU
+  Short introduction text
+  [    About me    ]
+  [    Portfolio    ]
+  [      Plans      ]
+  [     Contact     ]
+  ==
+  © 2026 Nurali
+  [GitHub]
+}
+@endsalt
