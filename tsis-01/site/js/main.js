@@ -1,98 +1,157 @@
-const LANGS = Object.keys(I18N);
-const page = document.body.dataset.page;
-const params = new URLSearchParams(location.search);
-let lang = 'en';
+(function () {
+  'use strict';
 
-function load() {
-  try { return localStorage.getItem('lang'); } catch (e) { return null; }
-}
-function save(value) {
-  try { localStorage.setItem('lang', value); } catch (e) { /* storage blocked */ }
-}
+  const STORAGE_KEY = 'lang';
+  const DEFAULT_LANG = 'en';
+  const FIELD_LIMITS = { name: 100, message: 500 };
+  const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function apply(next) {
-  lang = next;
-  const t = I18N[lang];
-  document.documentElement.lang = lang;
-  document.title = t['title.' + page];
-  document.querySelector('meta[name="description"]').content = t['desc.' + page];
-  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t[el.dataset.i18n]; });
-  document.querySelectorAll('[data-i18n-label]').forEach((el) => { el.setAttribute('aria-label', t[el.dataset.i18nLabel]); });
-  document.querySelectorAll('#lang button').forEach((b) => { b.setAttribute('aria-pressed', String(b.value === lang)); });
-}
+  const supportedLangs = Object.keys(I18N);
+  const pageId = document.body.dataset.page;
+  const urlParams = new URLSearchParams(location.search);
+  let currentLang = DEFAULT_LANG;
 
-LANGS.forEach((code) => {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.value = code;
-  button.lang = code;
-  button.textContent = I18N[code].label;
-  button.addEventListener('click', () => {
-    apply(code);
-    save(code);
-    if (params.has('lang')) {
-      params.set('lang', code);
-      history.replaceState(null, '', '?' + params + location.hash);
-    }
-  });
-  document.getElementById('lang').append(button);
-});
+  const isSupported = (code) => supportedLangs.includes(code);
+  const t = (key) => I18N[currentLang][key];
 
-const fromUrl = params.get('lang');
-if (LANGS.includes(fromUrl)) save(fromUrl);
-apply([fromUrl, load()].find((code) => LANGS.includes(code)) || 'en');
+  /* ---------- Saved language ---------- */
 
-const menuButton = document.getElementById('menu-btn');
-const menu = document.getElementById('menu');
-function setMenu(open) {
-  menu.classList.toggle('open', open);
-  menuButton.setAttribute('aria-expanded', String(open));
-}
-menuButton.addEventListener('click', () => setMenu(!menu.classList.contains('open')));
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && menu.classList.contains('open')) {
-    setMenu(false);
-    menuButton.focus();
+  function readSavedLang() {
+    try { return localStorage.getItem(STORAGE_KEY); } catch (e) { return null; }
   }
-});
 
-const form = document.getElementById('contact');
-if (form) {
-  const fields = ['name', 'email', 'message'].map((id) => document.getElementById(id));
-  const limits = { name: 100, message: 500 };
-  const status = document.getElementById('status');
+  function saveLang(code) {
+    try { localStorage.setItem(STORAGE_KEY, code); } catch (e) { /* storage blocked */ }
+  }
 
-  const errorKey = (field) => {
+  /* ---------- Language switching ---------- */
+
+  function setLanguage(code) {
+    currentLang = code;
+    document.documentElement.lang = code;
+    document.title = t('title.' + pageId);
+    document.querySelector('meta[name="description"]').content = t('desc.' + pageId);
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    document.querySelectorAll('[data-i18n-label]').forEach((el) => {
+      el.setAttribute('aria-label', t(el.dataset.i18nLabel));
+    });
+    document.querySelectorAll('#lang button').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.value === code));
+    });
+  }
+
+  function updateUrlLang(code) {
+    if (!urlParams.has('lang')) return;
+    urlParams.set('lang', code);
+    history.replaceState(null, '', '?' + urlParams + location.hash);
+  }
+
+  function createLanguageButtons() {
+    const container = document.getElementById('lang');
+    supportedLangs.forEach((code) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.value = code;
+      button.lang = code;
+      button.textContent = I18N[code].label;
+      button.addEventListener('click', () => {
+        setLanguage(code);
+        saveLang(code);
+        updateUrlLang(code);
+      });
+      container.append(button);
+    });
+  }
+
+  function initLanguage() {
+    createLanguageButtons();
+    const urlLang = urlParams.get('lang');
+    if (isSupported(urlLang)) saveLang(urlLang);
+    setLanguage([urlLang, readSavedLang()].find(isSupported) || DEFAULT_LANG);
+  }
+
+  /* ---------- Mobile menu ---------- */
+
+  function initMenu() {
+    const button = document.getElementById('menu-btn');
+    const menu = document.getElementById('menu');
+
+    function setOpen(open) {
+      menu.classList.toggle('open', open);
+      button.setAttribute('aria-expanded', String(open));
+    }
+
+    button.addEventListener('click', () => setOpen(!menu.classList.contains('open')));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && menu.classList.contains('open')) {
+        setOpen(false);
+        button.focus();
+      }
+    });
+  }
+
+  /* ---------- Contact form ---------- */
+
+  // Shows a translated message in an element. The key stays in data-i18n,
+  // so the message is re-translated when the language is switched.
+  function showMessage(el, key) {
+    if (key) el.dataset.i18n = key; else delete el.dataset.i18n;
+    el.textContent = key ? t(key) : '';
+  }
+
+  function getErrorKey(field) {
     const value = field.value.trim();
     if (!value) return 'err.required';
-    if (field.id === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'err.email';
-    if (value.length > limits[field.id]) return 'err.' + field.id;
+    if (field.id === 'email' && !EMAIL_PATTERN.test(value)) return 'err.email';
+    if (value.length > FIELD_LIMITS[field.id]) return 'err.' + field.id;
     return '';
-  };
-  const show = (el, key) => {
-    if (key) el.dataset.i18n = key; else delete el.dataset.i18n;
-    el.textContent = key ? I18N[lang][key] : '';
-  };
+  }
 
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    let firstBad = null;
-    fields.forEach((field) => {
-      const key = errorKey(field);
-      show(document.getElementById(field.id + '-err'), key);
-      field.setAttribute('aria-invalid', String(Boolean(key)));
-      if (key && !firstBad) firstBad = field;
-    });
-    if (firstBad) {
-      show(status, '');
-      firstBad.focus();
-      return;
-    }
-    const [name, email, message] = fields.map((f) => f.value.trim());
-    const to = document.getElementById('mail').getAttribute('href');
-    const subject = encodeURIComponent(I18N[lang]['mail.subject'] + ' ' + name);
+  function buildMailtoUrl(to, name, email, message) {
+    const subject = encodeURIComponent(t('mail.subject') + ' ' + name);
     const body = encodeURIComponent(message + '\n\n' + name + '\n' + email);
-    show(status, 'form.opened');
-    location.href = to + '?subject=' + subject + '&body=' + body;
-  });
-}
+    return to + '?subject=' + subject + '&body=' + body;
+  }
+
+  function initContactForm() {
+    const form = document.getElementById('contact');
+    if (!form) return; // this page has no form
+
+    const fields = ['name', 'email', 'message'].map((id) => document.getElementById(id));
+    const statusEl = document.getElementById('status');
+
+    // Validates every field, shows the errors, returns the first invalid field.
+    function validateFields() {
+      let firstInvalid = null;
+      fields.forEach((field) => {
+        const key = getErrorKey(field);
+        showMessage(document.getElementById(field.id + '-err'), key);
+        field.setAttribute('aria-invalid', String(Boolean(key)));
+        if (key && !firstInvalid) firstInvalid = field;
+      });
+      return firstInvalid;
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const firstInvalid = validateFields();
+      if (firstInvalid) {
+        showMessage(statusEl, '');
+        firstInvalid.focus();
+        return;
+      }
+      const [name, email, message] = fields.map((field) => field.value.trim());
+      const to = document.getElementById('mail').getAttribute('href');
+      showMessage(statusEl, 'form.opened');
+      location.href = buildMailtoUrl(to, name, email, message);
+    });
+  }
+
+  /* ---------- Start ---------- */
+
+  initLanguage();
+  initMenu();
+  initContactForm();
+})();
