@@ -18,7 +18,7 @@ grader find your answers by them. You can add rows to any table, but never remov
 | Exact model (with its version, or `not displayed`) | Claude Sonnet 5.5 |
 | Stack (HTML/CSS/JS, PHP, React…, and any CSS framework) | HTML5, CSS3, vanilla JavaScript; no CSS framework |
 | Languages of the site (Kazakh, Russian, English; a mother tongue in place of one: say which) | Kazakh, Russian, English |
-| Hosting (InfinityFree, the subdomain) | |
+| Hosting (InfinityFree, the subdomain) | InfinityFree, nurali-myrzaly.infinityfree.io |
 
 ---
 
@@ -117,7 +117,7 @@ is optional: a question you asked me, and the answer, if any.
 | --- | --- | --- | --- | --- |
 | CP1 Requirements | 2026-12-11 | e0c8793 | none | Wrote baseline, 9 FR, 7 NFR, 7 user stories with 8 criteria, backlog for 2 iterations, content list and privacy decisions |
 | CP2 Design | 2026-12-11 | 80df25c | none | Sitemap, desktop and mobile wireframes, use-case and component diagrams in PlantUML, architecture with language switching, 2 design decisions with trade-offs |
-| CP3 Prototype | | | | |
+| CP3 Prototype | 2026-12-11 | 69f9586 | none | First AI output committed unchanged (eabb0a4), the prompt in §5.1, site uploaded to https://nurali-myrzaly.infinityfree.io. Risks I see: pages are almost empty without JavaScript, GitHub link goes to my profile not the repo, Kazakh terms still need my check, http:// is not redirected to https:// |
 | CP4 Quality | | | | |
 | CP5 Launch | | | | |
 
@@ -284,11 +284,11 @@ looked.
 
 | Looked for | What I found and removed |
 | --- | --- |
-| Unused code | |
-| Placeholder text | |
-| Fabricated claims | |
-| Exposed secrets | |
-| Unnecessary packages | |
+| Unused code | Checked all 6 HTML files, style.css, main.js and i18n.js: all 77 text keys exist in kk, ru and en and all are used, all CSS classes are used. Only unused thing is the commented HTTPS redirect in .htaccess, I left it as it is because the site already works over HTTPS with the system SSL of InfinityFree |
+| Placeholder text | Searched for lorem, todo, John, placeholder: none found. Only "name@example.com" in the e-mail error message, I kept it because it shows the format to the visitor |
+| Fabricated claims | Read the texts about me and compared with my facts: no invented projects, awards or skills, the Django project is called a team project with only my part. The course descriptions (e.g. permutations, combinations, recurrence relations, generating functions) are true for my courses. Nothing removed |
+| Exposed secrets | No keys, passwords or tokens in site/ (also W2 of check_tsis.py is PASS). The only contact data is my e-mail in the mailto link, it is public on purpose |
+| Unnecessary packages | None: no package.json, no libraries, no CDN, only system fonts and inline SVG |
 
 ---
 
