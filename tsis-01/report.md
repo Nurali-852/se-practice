@@ -1,0 +1,439 @@
+# TSIS #01 — Report: Vibe-Coded Personal Website
+
+**Name:** Myrzaly Nurali
+**Group:** Monday 16:00
+**Date:** 11.12.2026
+
+Fill in every section. **Do not delete, rename or renumber the headings.** The checker and the
+grader find your answers by them. You can add rows to any table, but never remove its header.
+
+---
+
+## 1. Setup
+
+| | |
+| --- | --- |
+| Vibe-coding platform and plan (`free` and its name) | free Claude.ai |
+| Assistant (tool) | Claude (claude.ai chat) |
+| Exact model (with its version, or `not displayed`) | Claude Sonnet 5.5 |
+| Stack (HTML/CSS/JS, PHP, React…, and any CSS framework) | HTML5, CSS3, vanilla JavaScript; no CSS framework |
+| Languages of the site (Kazakh, Russian, English; a mother tongue in place of one: say which) | Kazakh, Russian, English |
+| Hosting (InfinityFree, the subdomain) | |
+
+---
+
+## 2. Task 1 — requirements baseline and Agile plan
+
+### 2.1 Baseline
+
+| | |
+| --- | --- |
+| Target audience | My groupmates and teachers at KBTU, people who are into drones, neural networks or CS2, and anyone who wants to know more about me. Visitors can speak Kazakh, Russian or English |
+| User goals | Find out quickly who I am and what I study, see what courses and projects I did, read about my plans, read it in their own language, write me a message |
+| Scope | Small static website with 5 pages (Home, About, Portfolio, Plans, Contact) and a 404 page, in 3 languages, works on PC and phone, hosted on InfinityFree with HTTPS |
+| Constraints | Only free stuff (Claude free plan, InfinityFree free subdomain), only static files (no database), I don't publish my student ID, phone, address, grades or documents |
+| Risks | AI can write wrong things about me, Kazakh translation can be bad or unnatural, SSL on InfinityFree can take long, AI can leave placeholder text, free tokens can run out |
+| Exclusions | No login, no blog, no database, no sending mail from the server, no photos of other people, no grades or certificate files |
+
+### 2.2 Requirements
+
+At least 8 functional requirements:
+
+| ID | Functional requirement |
+| --- | --- |
+| FR-01 | Home page shows my name, that I study Information Systems at KBTU, a short intro and buttons to other pages |
+| FR-02 | About page tells about my study at KBTU, my school (NSPM Almaty, graduated 2023) and my hobbies: CS2, anime, drones and neural networks |
+| FR-03 | Portfolio page shows courses I completed (Enumerative Combinatorics, Deep Learning) with a short text what I learned there, without grades, and a Projects block with my team web project (Django marketplace) |
+| FR-04 | Portfolio page has an achievements block (finished the hard courses above, learned to drive a manual car) |
+| FR-05 | Plans page describes my future plans: research how technology can solve city problems, for example a centralized city monitoring system like in China, how it works and how it could be done in Kazakhstan |
+| FR-06 | Every page has a language switch KZ / RU / EN, it changes all texts on the same page and remembers the language |
+| FR-07 | Contact page has a form (name, e-mail, message) with checking of fields, after sending it opens the mail app with my e-mail |
+| FR-08 | Contact page has a short privacy text: what I publish, what I don't, and what happens with the message |
+| FR-09 | If a page doesn't exist, a 404 page in the current language is shown with a link back to Home |
+
+At least 6 non-functional requirements. **Quality:** responsiveness, usability, accessibility,
+privacy, security, performance, maintainability: all seven covered between them.
+
+| ID | Quality | Non-functional requirement (measurable) |
+| --- | --- | --- |
+| NFR-01 | Responsiveness | Site works from 360 px to 1920 px width without horizontal scroll, on screens smaller than 768 px the menu turns into a button |
+| NFR-02 | Usability | Any page can be opened in max 2 clicks from any other page, language switch is in the same place on all pages |
+| NFR-03 | Accessibility | Lighthouse Accessibility is 90 or more on every page, all images have alt, all form fields have labels, focus is visible when using Tab, contrast is at least 4.5:1 (WCAG AA) |
+| NFR-04 | Privacy | No student ID, phone, address, grades or documents in site/ or in the URL, check W3 of tests/check_tsis.py is PASS |
+| NFR-05 | Security | Site works on HTTPS, no passwords or keys in the repo, form fields are checked and have max length, external links have rel="noopener noreferrer" |
+| NFR-06 | Performance | Lighthouse Performance on mobile is 85 or more, one page with all files is less than 1.5 MB, each image less than 300 KB |
+| NFR-07 | Maintainability | All texts in 3 languages are in one file js/i18n.js, to add a new language you just add one more object, no inline styles, W3C validator shows 0 errors |
+
+### 2.3 User stories and acceptance criteria
+
+At least 6 stories:
+
+| ID | As a … I want … so that … |
+| --- | --- |
+| US-01 | As a groupmate, I want to see on the first screen who Nurali is and what he studies, so that I understand the site fast |
+| US-02 | As a Kazakh-speaking visitor, I want to switch the site to Kazakh, so that I can read everything in my language |
+| US-03 | As a visitor who comes back, I want the site to remember my language, so that I don't choose it again on every page |
+| US-04 | As a phone user, I want the site to fit my screen, so that I don't need to zoom or scroll to the side |
+| US-05 | As a teacher, I want to see which courses Nurali completed and what projects he did, so that I can understand his skills |
+| US-06 | As a person who is also into drones or AI, I want to send Nurali a message through a form, so that I can contact him without his phone number |
+| US-07 | As a user who uses only the keyboard, I want all links, buttons and images to be accessible, so that I can use the site without a mouse |
+
+At least one criterion per story, in Given / When / Then:
+
+| ID | Story | Given | When | Then |
+| --- | --- | --- | --- | --- |
+| AC-01 | US-01 | visitor opens the public URL on PC | Home page loads | name, "Information Systems, KBTU" and buttons to other pages are visible without scrolling |
+| AC-02 | US-02 | visitor is on portfolio.html in English | he clicks "ҚАЗ" | the same page is shown in Kazakh, `<html lang="kk">` is set and the tab title is in Kazakh |
+| AC-03 | US-03 | visitor chose Russian before | he opens another page or reloads | the page is in Russian |
+| AC-04 | US-04 | browser width is 375 px | any page is opened | no horizontal scroll, menu opens with a button, text is readable without zoom |
+| AC-05 | US-05 | visitor is on Portfolio page | he opens the courses and projects blocks | every course and project has a short description, the project says it was a team project and its GitHub link opens in a new tab, and there are no grades |
+| AC-06 | US-06 | visitor is on Contact page | he sends the form with an empty field or a wrong e-mail | an error in the current language appears near the field and nothing is sent |
+| AC-07 | US-06 | all fields are filled correctly | he presses "Send" | the mail app opens with my e-mail, subject and message already filled |
+| AC-08 | US-07 | visitor uses only the keyboard | he presses Tab on any page | every link and button gets a visible focus in normal order and every image has alt |
+
+### 2.4 Backlog
+
+**Priority:** `must`, `should` or `could`. **Iteration:** 1, 2, … (at least two).
+
+| Item | Stories / requirements | Priority | Iteration | Status |
+| --- | --- | --- | --- | --- |
+| Pages and navigation (Home, About, Portfolio, Plans, Contact) | US-01, FR-01, FR-02, FR-05, NFR-02 | must | 1 | planned |
+| Texts in js/i18n.js and language switch | US-02, US-03, FR-06, NFR-07 | must | 1 | planned |
+| Responsive layout and mobile menu | US-04, NFR-01 | must | 1 | planned |
+| Contact form with checking and privacy text | US-06, FR-07, FR-08, NFR-05 | must | 1 | planned |
+| Upload to InfinityFree with HTTPS | NFR-05 | must | 1 | planned |
+| Portfolio: courses, team project and achievements | US-05, FR-03, FR-04 | should | 2 | planned |
+| Accessibility fixes after Lighthouse | US-07, NFR-03 | should | 2 | planned |
+| Making images smaller, speed | NFR-06 | should | 2 | planned |
+| 404 page | FR-09 | could | 2 | planned |
+| Small CSS animations (off if reduced motion) | NFR-02 | could | 2 | planned |
+
+### 2.5 Checkpoints
+
+The commit you pushed for each checkpoint, and what changed since the previous one. *Questions asked*
+is optional: a question you asked me, and the answer, if any.
+
+| Checkpoint | Date | Commit | Questions asked | What changed |
+| --- | --- | --- | --- | --- |
+| CP1 Requirements | | | | |
+| CP2 Design | | | | |
+| CP3 Prototype | | | | |
+| CP4 Quality | | | | |
+| CP5 Launch | | | | |
+
+---
+
+## 3. Task 2 — content, privacy and ethics
+
+### 3.1 Content inventory
+
+Every page section, photograph, icon, certificate or external item. **kk / ru / en:** `yes` when that
+language version exists (`n/a` for an image without text).
+
+| Item | kk | ru | en | Source and owner | Licence or permission |
+| --- | --- | --- | --- | --- | --- |
+| Home: name, major, short intro | yes | yes | yes | Written by me, owner me, AI helped with draft and I checked it | My own content |
+| About: KBTU, RFMSh Almaty 2023, hobbies | yes | yes | yes | Written by me, owner me | My own content |
+| Portfolio: Enumerative Combinatorics, Deep Learning, achievements | yes | yes | yes | Written by me from my real courses, owner me | My own content |
+| Portfolio: team project Django marketplace (description, my part) | yes | yes | yes | Team project of 2 people from the web development course, I am one of the authors, repository on my GitHub | Only my own part is described; my teammate is not named, only "team project" |
+| Plans: city problems and monitoring system | yes | yes | yes | Written by me, owner me | My own content |
+| Contact form, error messages, privacy text | yes | yes | yes | Written by me with help of Claude, checked by me | My own content |
+| Menu, buttons, page titles and descriptions | yes | yes | yes | Written by me, owner me | My own content |
+| Photo | n/a | n/a | n/a | Not used, I decided not to publish my photo | Not used |
+| Icons (menu, e-mail, GitHub) | n/a | n/a | n/a | Simple inline SVG in the code | My own code |
+| Link to GitHub | n/a | n/a | n/a | My own GitHub profile Nurali-852 | Only a link |
+| Fonts | n/a | n/a | n/a | System fonts of the device | Nothing downloaded, no licence needed |
+
+### 3.2 Personal details
+
+**Decision:** `public`, `private` (behind real authentication) or `omitted`. At least one `omitted`.
+
+| Detail | Decision | Why |
+| --- | --- | --- |
+| Full name | public | It's my personal site, without name it makes no sense |
+| KBTU and major Information Systems | public | Main info of the site |
+| School NSPM Almaty, graduated 2023 | public | The brief asks for it, it's not sensitive |
+| Hobbies (CS2, anime, drones, neural networks) | public | Normal info, nothing private |
+| E-mail nurali_myrzali.06@mail.ru | public | Contact method, safer than a phone |
+| GitHub (Nurali-852) | public | Shows my code and the team project, it's public anyway |
+| Name of my teammate in the Django project | omitted | It's another person, I don't publish his data, I just write "team project" |
+| Student ID | omitted | Private identifier, the brief forbids it |
+| Phone number | omitted | Spam calls and scam risk |
+| Home address | omitted | Safety |
+| Grades for courses | omitted | Private, I only write what I learned |
+| Date of birth | omitted | Not needed, often used to check identity |
+| Photo of me | omitted | I don't want my face on a public site |
+| Driving licence and certificates as files | omitted | Documents have ID numbers, I only write about it in words |
+
+### 3.3 Privacy and ethical risks
+
+| Risk | What could go wrong on my site | What I did about it |
+| --- | --- | --- |
+| Oversharing | Phone, address, ID or grades can get into the texts or files | Decided for every detail in §3.2, ran tests/check_tsis.py (W3), uploaded no documents and no photo |
+| Copyright | I could want to put CS2 or anime pictures, the AI could take a template or icons with unclear licence | No game or anime images, only my texts, my own SVG icons and system fonts, all reused stuff is in §4.5 |
+| False claims | AI can add projects, awards or skills I don't have, or say I did the whole team project alone | Gave the AI only my real facts, wrote clearly which part of the team project is mine, read every sentence in all 3 languages and deleted anything that is not true |
+| Bias in generated text | AI text can be too "perfect" or exaggerated, the monitoring topic can sound one-sided, the translation can change the meaning | Rewrote texts in a simple normal tone, wrote that monitoring has privacy questions too, compared kk/ru/en sentence by sentence |
+
+### 3.4 Contact method
+
+<!-- The method, and why it exposes no unnecessary personal data. Write below this line -->
+
+---
+
+People can contact me with the form on the Contact page or by the link to my GitHub (github.com/Nurali-852). The form checks name, e-mail and message in the browser and then opens the visitor's own mail app with my e-mail nurali_myrzali.06@mail.ru. The site has no server part and no database, so messages are not saved on the hosting and no third-party service gets them. I don't publish my phone, address or messenger accounts. Only the e-mail is open, and I can change it if spam starts.
+
+## 4. Task 3 — software design and UML
+
+### 4.1 Sitemap and wireframes
+
+```text
+(paste here)
+```
+
+| Wireframe | File in `design/` |
+| --- | --- |
+| Desktop | |
+| Mobile | |
+
+### 4.2 Diagrams
+
+| Diagram | Kind | File in `design/` |
+| --- | --- | --- |
+| Behaviour | use-case or sequence | |
+| Structure | component or class | |
+
+### 4.3 Architecture
+
+| | |
+| --- | --- |
+| Page or component structure | |
+| Navigation | |
+| Language switching | |
+| Storage | |
+
+### 4.4 Design decisions
+
+At least two.
+
+| # | Decision | Alternative considered | Trade-off |
+| --- | --- | --- | --- |
+| 1 | | | |
+| 2 | | | |
+
+### 4.5 Reused components
+
+A template, a CSS framework, an icon set, a font, a library. Write `none` in the first cell if there
+is none.
+
+| Component | Where it is used | Licence |
+| --- | --- | --- |
+| | | |
+
+---
+
+## 5. Task 4 — vibe-coded implementation
+
+### 5.1 The first version
+
+**First usable output, committed unchanged:** (the commit hash)
+
+The exact initial prompt:
+
+```text
+(paste here)
+```
+
+### 5.2 Clean-up of the generated code
+
+What you looked for, and what you found and removed. `none found` is a result when you say how you
+looked.
+
+| Looked for | What I found and removed |
+| --- | --- |
+| Unused code | |
+| Placeholder text | |
+| Fabricated claims | |
+| Exposed secrets | |
+| Unnecessary packages | |
+
+---
+
+## 6. Task 5 — the three-language experience
+
+### 6.1 Essential elements in every language
+
+At least eight rows. **Kind:** `navigation`, `button`, `validation`, `metadata` or `content`: the
+first four each at least once. Use the columns of your three languages.
+
+| Element | Kind | Kazakh | Russian | English |
+| --- | --- | --- | --- | --- |
+| | | | | |
+| | | | | |
+| | | | | |
+| | | | | |
+| | | | | |
+| | | | | |
+| | | | | |
+| | | | | |
+
+### 6.2 Review and encoding
+
+| | |
+| --- | --- |
+| How I reviewed the translations (and which tools assisted) | |
+| How the switch keeps the visitor on the same page | |
+| `lang` attribute per language | |
+| UTF-8 and Kazakh letters checked on the deployed site | |
+
+---
+
+## 7. Task 6 — testing, security and quality
+
+### 7.1 Traceability
+
+Every acceptance criterion from §2.3. **Result:** `PASS` or `FAIL`.
+
+| Criterion | Requirement(s) | Test(s) | Result |
+| --- | --- | --- | --- |
+| AC-01 | | | |
+| AC-02 | | | |
+| AC-03 | | | |
+| AC-04 | | | |
+| AC-05 | | | |
+| AC-06 | | | |
+
+### 7.2 Executed tests
+
+At least 12. **Category:** navigation, language switching, responsive layout, links, forms,
+accessibility, browser compatibility, error handling, deployed-site: all nine at least once.
+**Result:** `PASS` or `FAIL`, as observed.
+
+| ID | Category | Steps | Expected | Observed | Result | Environment |
+| --- | --- | --- | --- | --- | --- | --- |
+| T-01 | | | | | | |
+| T-02 | | | | | | |
+| T-03 | | | | | | |
+| T-04 | | | | | | |
+| T-05 | | | | | | |
+| T-06 | | | | | | |
+| T-07 | | | | | | |
+| T-08 | | | | | | |
+| T-09 | | | | | | |
+| T-10 | | | | | | |
+| T-11 | | | | | | |
+| T-12 | | | | | | |
+
+### 7.3 Automated checks
+
+The tool, what it checked, and its real output or score.
+
+| Tool | What it checked | Result |
+| --- | --- | --- |
+| | | |
+
+```text
+(paste here)
+```
+
+### 7.4 Manual user test
+
+With at least one other person. Their role, not their name.
+
+| Tester (role) | What they tried | What they found | What I corrected |
+| --- | --- | --- | --- |
+| | | | |
+
+### 7.5 Security and dependability
+
+| Area | Status | Evidence |
+| --- | --- | --- |
+| HTTPS | | |
+| Input validation | | |
+| Secret handling | | |
+| Authentication (`none`, or the threat model) | | |
+| Graceful failure | | |
+| Backup of source files | | |
+
+---
+
+## 8. Task 7 — AI workflow and agentic review
+
+### 8.1 Context engineering
+
+What the assistant received, instead of a vague prompt.
+
+| Context | How I gave it |
+| --- | --- |
+| Requirements | |
+| Repository map | |
+| Constraints | |
+| Relevant files | |
+
+### 8.2 The agentic review
+
+The prompt you sent the reviewing agent, exactly. It reviews the code against your requirements,
+security, accessibility and maintainability.
+
+```text
+(paste here)
+```
+
+### 8.3 Suggestions and decisions
+
+At least 3 `accepted`, 1 `corrected` (accepted after you fixed it) and 1 `rejected`.
+
+| # | Suggestion | Decision | Reason | Evidence |
+| --- | --- | --- | --- | --- |
+| 1 | | | | |
+| 2 | | | | |
+| 3 | | | | |
+| 4 | | | | |
+| 5 | | | | |
+
+---
+
+## 9. Task 8 — deployment and launch
+
+### 9.1 Launch record
+
+| | |
+| --- | --- |
+| Public URL (https://…) | |
+| Final commit | |
+| Release tag | |
+| Launch date | |
+| Hosting limitations | |
+| Known limitations | |
+
+### 9.2 Checks on the deployed site
+
+**Result:** `PASS` or `FAIL`, on the public URL.
+
+| Check | Result | Note |
+| --- | --- | --- |
+| Every language | | |
+| Every navigation path | | |
+| Every asset (images, fonts, styles) | | |
+| Every form | | |
+| Mobile layout | | |
+
+### 9.3 Checks I am keeping as FAIL or ERROR
+
+Use the same IDs as `known_fails` in `submission.yml`. Write `none` if the run is clean.
+
+| Check | Why it stays |
+| --- | --- |
+| | |
+
+---
+
+## 10. Reflection
+
+<!-- 400-600 words, in your own words, without the assistant: what changed from the first prompt to
+     launch, what you verified, the remaining limitations, and the next improvement.
+     Worthless: "Vibe coding was fun and the AI built my website quickly."
+     Worth everything: "The first output had one HTML file per language, three copies of every
+     section; T-04 failed when I changed my major in one of them. Moving the texts into
+     lang/kk.json, ru.json and en.json made ..." -->
+
+<!-- Write your reflection below this line -->
