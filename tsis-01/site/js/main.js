@@ -3,7 +3,7 @@
 
   const STORAGE_KEY = 'lang';
   const DEFAULT_LANG = 'en';
-  const FIELD_LIMITS = { name: 100, message: 500 };
+  const FIELD_LIMITS = { name: 100, email: 254, message: 500 };
   const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   const supportedLangs = Object.keys(I18N);
